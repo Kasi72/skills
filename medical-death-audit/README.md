@@ -28,7 +28,7 @@ The reports follow Indian and Tamil Nadu reporting practice: the Three Delays mo
 8. **Root cause analysis** for Tier 3 cases.
 9. **Learning points and actions**: an action plan with level, strength, owner, and a due date in working days (excluding Saturdays, Sundays and TN Government holidays).
 10. **Report** in a fixed A–J structure, followed by a **self-check** (evidence, hindsight bias, grade calibration, confidence rating per finding).
-11. **Deliverables**: Word/PDF report (`build_report.py`), treating unit response form (right of reply), meeting slides (`make_slides.py`).
+11. **Deliverables**: professionally formatted A4 Word/PDF report (`build_report.py`), treating unit response form (right of reply), meeting slides (`make_slides.py`).
 12. **Dataset row**: one row per death (63 columns), checked with `validate_dataset.py` before any statistics.
 13. **After the meeting**: actions into the ATR register (`action_register.py`); quarterly reviewer agreement (`reliability.py`).
 
@@ -60,6 +60,7 @@ medical-death-audit/
 │   ├── dataset-template.csv             # 63-column header, one row per death
 │   ├── reliability-scores-template.csv  # AI / R1 / R2 / Final grades per case
 │   ├── spc-*-template.csv               # inputs for control charts, funnel, O/E
+│   ├── report-profile-template.json     # institution, auditor byline, cover details for reports
 │   ├── tn-holidays-template.txt         # format for the annual holiday list
 │   └── governance/
 │       ├── committee-terms-of-reference.md   # with confidentiality undertaking, just-culture statement
@@ -78,7 +79,7 @@ medical-death-audit/
     ├── analyze_deaths.py                # batch statistics: tables + figures
     ├── mortality_spc.py                 # p-charts, funnel plots, risk-adjusted O/E
     ├── scores.py                        # NEWS2, RTS, ISS, TRISS, P-POSSUM
-    ├── build_report.py                  # print-ready Word / PDF
+    ├── build_report.py                  # formatted A4 Word / PDF: cover, contents, header, footer
     ├── make_slides.py                   # de-identified PowerPoint (case or month)
     ├── action_register.py               # Action Taken Report register, working-day due dates
     └── reliability.py                   # inter-rater agreement (kappa)
@@ -92,7 +93,7 @@ pip install pandas numpy matplotlib scipy statsmodels python-docx python-pptx
 
 python scripts/deidentify.py case_OCR.md                       # writes case_OCR_DEID.md + log
 python scripts/validate_dataset.py deaths_dataset.csv          # must report 0 errors
-python scripts/build_report.py 2026-12-04-audit.md --out report.docx --institution "GMCH" --pdf
+python scripts/build_report.py 2026-12-04-audit.md --out report.docx --profile report-profile.json --pdf
 python scripts/make_slides.py case 2026-12-04-audit.md --out case.pptx
 python scripts/action_register.py add 2026-12-04-audit.md --meeting-date 2027-01-04 --holidays tn_holidays.txt
 python scripts/action_register.py report --as-of 2027-02-01 --holidays tn_holidays.txt
@@ -102,6 +103,18 @@ python scripts/mortality_spc.py funnel units.csv --out spc_out
 python scripts/mortality_spc.py oe admissions.csv --out spc_out
 python scripts/scores.py triss --gcs 9 --sbp 88 --rr 32 --iss 29 --age 62 --mechanism blunt
 ```
+
+### Report formatting
+`build_report.py` turns any audit markdown (case report, statistics, monthly summary, or several combined) into an A4 document laid out for a committee file:
+
+- **Cover page:** institution band, report title, case details table, "Audit done by" block with signature and date lines.
+- **Contents page** with page numbers (filled in when Word makes the PDF).
+- **Running header and footer:** institution name and address on every page; auditor byline and "Page X of Y" in the footer.
+- **Section layout:** each top-level section starts on a new page under a coloured band; Parts and sub-headings have their own styles.
+- **Tables:** titled captions, header row repeated across pages, banded rows, column widths fitted to content, small tables kept on one page.
+- **Figures:** centred with numbered captions; notices as shaded call-out boxes; OCR records in monospace boxes.
+
+Set the institution, address and auditor once: copy `assets/report-profile-template.json`, fill it in, and pass it with `--profile`. Command-line options (`--institution`, `--auditor`, `--title`, `--cover-field "Label=Value"`, `--no-cover`, `--no-toc`) override it.
 
 PDF export uses Microsoft Word (Windows) or LibreOffice when available. Control charts, funnel plots and O/E need hospital denominators from the MRD; the audit dataset alone holds only deaths.
 
