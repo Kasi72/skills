@@ -23,11 +23,11 @@ Your output is a **draft review for a human faculty reviewer**, not a final verd
 - `references/self-check.md` — the checks to run on your own draft before handing it over, including confidence ratings.
 - `assets/unit-response-form.md` — the treating unit's self-review and right of reply.
 - `assets/governance/` — committee terms of reference (with confidentiality undertaking and just-culture statement), death audit SOP, quarterly learning bulletin.
-- `assets/tn-holidays-template.txt`, `assets/reliability-scores-template.csv`, `assets/spc-*-template.csv` — input templates.
+- `assets/tn-holidays-template.txt`, `assets/reliability-scores-template.csv`, `assets/spc-*-template.csv`, `assets/report-profile-template.json` — input templates.
 - Scripts (all print `--help`):
   - `deidentify.py` — removes identifiers from OCR markdown and logs what kind was removed.
   - `validate_dataset.py` — checks the dataset against the data dictionary; must pass before statistics.
-  - `build_report.py` — print-ready Word (and PDF where Word or LibreOffice exists) from any audit markdown.
+  - `build_report.py` — professionally formatted A4 Word/PDF (cover, contents, institution header, auditor footer, captioned tables and figures) from any audit markdown.
   - `make_slides.py` — de-identified PowerPoint for a case or for the monthly meeting.
   - `action_register.py` — running Action Taken Report register with working-day due dates.
   - `reliability.py` — agreement (kappa) between AI draft, Reviewer 1, Reviewer 2 and the final grade.
@@ -118,7 +118,7 @@ Follow framework section 12 for Indian and Tamil Nadu terms. Never invent a G.O.
 Before handing the draft over, run the self-check in `references/self-check.md`: re-verify each finding against its page, test for hindsight bias, write the argument for one grade higher and one lower, tag each principal finding with confidence (high / moderate / low), and record the result in Part J1. Fix what fails rather than noting it.
 
 Then produce the deliverables the user needs:
-- Print-ready report: `python scripts/build_report.py <case>-audit.md --out <case>-audit.docx --institution "<hospital>" --pdf`.
+- Print-ready report: `python scripts/build_report.py <case>-audit.md --out <case>-audit.docx --profile report-profile.json --pdf`. The profile (copy `assets/report-profile-template.json` once and fill it with the user's institution, address and auditor byline) gives every report the same A4 cover page, contents page, institution header, auditor footer with "Page X of Y", section bands, captioned tables and figures. Ask the user for these details once if no profile exists; never guess an auditor's name or qualifications. Several markdown files can go into one PDF (case report, statistics, monthly summary).
 - Treating unit's right of reply: copy Part A3 into `assets/unit-response-form.md` and save it as `<case>-unit-response.md`. When the reply comes back, record it in Part J2 without rewriting the analysis.
 - Meeting slides for Tier 2–3 cases: `python scripts/make_slides.py case <case>-audit.md --out <case>-slides.pptx`.
 

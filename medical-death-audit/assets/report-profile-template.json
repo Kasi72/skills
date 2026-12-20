@@ -1,0 +1,21 @@
+{
+  "institution": "Government <Name> Medical College",
+  "address": "<Town>, <District> District, Tamil Nadu",
+  "department": "Death Audit Committee",
+  "report_type": "Death Audit Report",
+  "header_right": "Death Audit Report · Case <case code>",
+  "auditor": "Dr <Name>",
+  "auditor_qualifications": "<Degrees>",
+  "auditor_role": "<Designation>, Department of <Department>",
+  "title": "<Report title, e.g. Death Audit — Case 2026-12-04 or Monthly Death Audit — December 2026>",
+  "subtitle": "<One-line description>",
+  "date": "<DD/MM/YYYY>",
+  "cover_fields": [
+    ["Audit case code", "<code>"],
+    ["Date of death", "<DD/MM/YYYY>"],
+    ["Date of audit", "<DD/MM/YYYY>"],
+    ["Review tier", "<1 / 2 / 3>"],
+    ["Verdict", "<avoidability · main delay · SJR · Hogan · NCEPOD>"]
+  ],
+  "footer": "Confidential — for quality improvement only"
+}
