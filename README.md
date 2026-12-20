@@ -1,6 +1,6 @@
 # Agent Skills
 
-A collection of modular, reusable skills for [Google Antigravity](https://antigravity.google) agents.
+A collection of modular, reusable skills for [Google Antigravity](https://antigravity.google) agents and [Claude](https://claude.ai) (Claude Code and the Claude app).
 
 ## Repository Structure
 
@@ -22,6 +22,19 @@ skills/
 │       ├── apply_selections.mjs
 │       ├── build_demo.mjs
 │       └── inventory_and_fetch.mjs
+├── medical-death-audit/
+│   ├── SKILL.md
+│   ├── README.md
+│   ├── assets/
+│   │   ├── case-report-template.md
+│   │   ├── dataset-template.csv
+│   │   └── monthly-summary-template.md
+│   ├── references/
+│   │   ├── data-dictionary.md
+│   │   ├── framework.md
+│   │   └── ocr-and-case-sheet.md
+│   └── scripts/
+│       └── analyze_deaths.py
 ├── Test-Ninja/
 │   ├── SKILL.md
 │   └── references/
@@ -95,6 +108,19 @@ An end-to-end IconMCP (`https://iconmcp.com/mcp`) workflow for auditing existing
 - **Interactive Comparison Demo:** Generates a standalone HTML selector (`icon-demo.html`) with **Filter by Page**, `16px / 20px / 24px` size preview, **Suggested** tags (without pre-selection), `localStorage` persistence, live **+ More choices** search, and JSON Copy/Download/Import.
 - **Surgical React Implementation:** Generates or merges `IconMcp.jsx` (`16x16` viewBox with `strokeWidth` scaling) and updates either all imports or only the scoped file(s), followed by ESLint and build verification.
 
+### 5. `medical-death-audit`
+**Path:** [`medical-death-audit/SKILL.md`](./medical-death-audit/SKILL.md) · **Details:** [`medical-death-audit/README.md`](./medical-death-audit/README.md)
+
+A medical-college-grade death audit workflow. It turns photographed, OCR'd hospital case sheets into structured audit reports aligned with Indian and Tamil Nadu reporting practice, and produces batch statistics for the Death Audit Committee.
+
+**Capabilities:**
+- **Case Audit:** Intake and OCR check, timeline reconstruction, Tier 1 screening, domain review A–Q, and a psychiatry/MHCA 2017 lens.
+- **Indian Grading:** Three Delays model (1, 2, 3a, 3b), Indian avoidability classification and avoidable-factor groups, alongside SJR, Hogan 1–6 and NCEPOD A–F.
+- **MCCD & Medicolegal Audit:** Certified vs corrected cause-of-death chain with ICD-10 and external cause codes; RBD Act 2023 transmission; BNSS 2023 Sections 194/196 checks.
+- **Structured Reports:** Fixed Parts A–J case report, root cause analysis (fishbone, 5 Whys), an action plan that becomes the Action Taken Report, and a monthly committee summary.
+- **Batch Statistics:** A 63-column dataset and `analyze_deaths.py` (pandas/matplotlib) producing about 15 tables and 12 figures: sociodemographics, admission and death timing including TN Government holidays, causes of death, process delays, avoidability and death rates.
+- **Confidentiality:** De-identified input and output only; never invents G.O. or circular numbers.
+
 ---
 
 ## Installation
@@ -110,3 +136,15 @@ cp -r ./batch-update-conclusion ~/.gemini/config/skills/batch-update-conclusion
 ```
 
 Or clone the full repository and copy the desired skill folders into `~/.gemini/config/skills/`.
+
+### Claude
+
+```bash
+# Claude Code (Windows PowerShell)
+Copy-Item -Recurse .\medical-death-audit "$env:USERPROFILE\.claude\skills\medical-death-audit"
+
+# Claude Code (macOS / Linux)
+cp -r ./medical-death-audit ~/.claude/skills/medical-death-audit
+```
+
+For the Claude app or claude.ai, zip the skill folder and upload it where you manage your skills.
