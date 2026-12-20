@@ -200,10 +200,13 @@ def main():
                     E("cod_contributory_icd", f"'{c}' is not an ICD-10 code")
         ext = d["cod_external_icd"]
         under = d["cod_underlying_icd"]
+        no_ext = ("NA", "", "NR", "None")
         if under[:1] in ("S", "T"):
-            if ext == "NA":
+            if ext in no_ext:
                 E("cod_external_icd", "injury/poisoning underlying cause needs an external cause code (V01-Y98)")
-        if ext not in ("NA", ""):
+        if ext in ("NR", "None"):
+            W("cod_external_icd", f"use NA (not {ext}) when there is no injury or poisoning")
+        if ext not in no_ext:
             if not ICD.match(ext) or ext[:1] not in "VWXY":
                 E("cod_external_icd", f"'{ext}' must be V01-Y98 or NA")
             if d["mlc"] == "N":
