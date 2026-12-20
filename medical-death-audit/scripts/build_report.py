@@ -404,14 +404,15 @@ def add_table(doc, lines, title):
 def column_widths(cells, ncol, fs=9.0):
     """Each column gets at least the width of its longest word (no words split across
     lines); the remaining width is shared by how much text each column holds."""
-    char_cm = 0.56 * fs / 28.35          # average Calibri character width at this size
+    char_cm = 0.5 * fs / 28.35           # average Calibri character width at this size
     mins, scores = [], []
     for j in range(ncol):
         col = [re.sub(r"[*`]", "", r[j] if j < len(r) else "") for r in cells]
-        longest_word = max((len(w) for c in col for w in c.split()), default=1)
+        # Word may break after a hyphen or slash, so those split a "word" too
+        longest_word = max((len(w) for c in col for w in re.split(r"[\s/\-–]+", c) if w), default=1)
         mins.append(max(0.9, longest_word * char_cm + 0.35))
-        body = sorted(len(c) for c in col[1:]) or [len(col[0])]
-        scores.append(max(min(body[int(len(body) * 0.8)], 80), 1))
+        body = [len(c) for c in col[1:]] or [len(col[0])]
+        scores.append(max(min(sum(body) / len(body), 300), 1))   # mean text length per cell
     if sum(mins) > TEXT_WIDTH_CM:
         k = TEXT_WIDTH_CM / sum(mins)
         return [Cm(m * k) for m in mins]
