@@ -1,0 +1,326 @@
+# DEATH AUDIT REPORT
+
+**[Name of Government Medical College Hospital]** · Department of [ ] · Death Audit Committee
+
+| Audit case code | Date of death | Date of review | Mortality meeting no. / date | Review tier |
+| --- | --- | --- | --- | --- |
+| [YYYY-MM-NN] | [DD/MM/YYYY] | [DD/MM/YYYY] | [ ] | [1 / 2 / 3] |
+
+| Reviewer 1 (designation, dept) | Reviewer 2 (designation, dept) | Treating unit |
+| --- | --- | --- |
+| [AI-assisted draft] | [ ] | [Unit, Dept] — not a reviewer |
+
+> **Confidential — for quality improvement only.** This report is a peer review document prepared for the institutional Death Audit Committee. It is not a medicolegal opinion, is not to be used for disciplinary action against individuals, and is separate from police, inquest and court processes. Patient identifiers are replaced by the audit case code.
+
+---
+
+## PART A — SUMMARY SHEET
+
+*One page. Everything the committee and the monthly return to the Directorate need.*
+
+### A1. Key facts
+
+| Item | Entry |
+| --- | --- |
+| Age band / sex | |
+| Department / unit / place of death | |
+| Referred from / mode of arrival | [PHC / GH / private / self] · [108 / other] |
+| Admitted (date, time, day) | [DD/MM/YYYY HH:MM, day; weekend / TN Government holiday?] |
+| Died (date, time, day) | |
+| Admission-to-death interval | [h] · [<24 h / 24–48 h / >48 h] |
+| Final diagnosis | |
+| MLC / post-mortem | [Y/N] · [done / report awaited / not done] |
+| Insurance | [CMCHIS-PMJAY / none / not recorded] |
+| Category codes | [framework 3.1] |
+
+### A2. Audit verdict
+
+| Classification | Result |
+| --- | --- |
+| **Avoidability (Indian classification)** | **[Avoidable / Possibly avoidable / Not avoidable]** |
+| Expected or unexpected death | |
+| Main delay (Three Delays model) | [Delay 1 / 2 / 3a / 3b / none] |
+| Main avoidable factor group | [Patient-family / Provider / Health system–facility / Health system–referral / Administrative] |
+| Quality of care — SJR overall (1–5) | |
+| Preventability — Hogan (1–6) | |
+| NCEPOD grade (A–F) | |
+| MCCD | [Correct / Minor errors only / Major error] |
+| Review tier | |
+
+### A3. Principal findings (maximum 5, in order of impact)
+
+1. [Finding — evidence page]
+
+### A4. Priority actions (maximum 3; full list in Part H)
+
+1. [Action — owner — due date]
+
+---
+
+## PART B — PATIENT AND ADMISSION PARTICULARS
+
+| Item | Entry | Source |
+| --- | --- | --- |
+| Age band / sex | | |
+| District / rural or urban | [district only] | |
+| Occupation / education / marital status | | |
+| Insurance | | |
+| Attender present | | |
+| Date-time of illness onset or event | | |
+| Facilities visited before this hospital | [facility, date-time, treatment given] | |
+| Referral slip | [present / absent; diagnosis; treatment given; accompanied by health worker Y/N] | |
+| Mode of arrival | | |
+| Arrival date-time / triage category / time triaged | | |
+| Admitting unit / ward / bed type | | |
+| Provisional diagnosis | | |
+| Comorbidities / Charlson index | | |
+| Arrival vitals / GCS / NEWS2 | | |
+| MLC number allotted / police intimation time | [Y/N, time — no number repeated] | |
+| Case sheet received | [pages; missing pages or sections] | |
+| OCR quality | [Good / Fair / Poor — notes] | |
+
+---
+
+## PART C — CLINICAL COURSE
+
+### C1. Summary (≤150 words)
+
+[Presenting problem, course, key turning points, final diagnosis.]
+
+### C2. Key events
+
+*The turning points only. Full timeline in Annexure 1.*
+
+| Date-time | Event | By (role) | Source |
+| --- | --- | --- | --- |
+| | | | [p.] |
+
+### C3. Key intervals against standards
+
+| Interval | Observed | Standard | Met? |
+| --- | --- | --- | --- |
+| Onset to arrival | | — | |
+| Door-to-doctor | | ≤10 min | |
+| Door-to-senior bedside review (Asst Prof or above) | | ≤4 h | |
+| Admission-to-consultant review | | ≤24 h | |
+| Time to definitive treatment / antidote | | [condition-specific] | |
+| Sepsis recognition to first antibiotic | | ≤1 h | |
+| ICU request to bed | | — | |
+| [Other relevant] | | | |
+
+---
+
+## PART D — ANALYSIS
+
+### D1. Three Delays
+
+| Delay | Present? | Evidence |
+| --- | --- | --- |
+| Delay 1 — deciding to seek care | | |
+| Delay 2 — reaching an appropriate facility (including referral) | | |
+| Delay 3a — receiving care in casualty / emergency | | |
+| Delay 3b — receiving adequate care in ward / ICU | | |
+
+### D2. Gaps in care, by phase of care
+
+*Narrative, evidence-cited. Draws on the domain checklist in Annexure 2. Each paragraph: what was expected, what happened, why it matters.*
+
+**Admission and initial care (first 24 h)** —
+
+**Ongoing care, monitoring and escalation** —
+
+**Critical care and resuscitation** —
+
+**Procedures / surgery / anaesthesia** — [or "Not applicable"]
+
+**Medication, investigations, transfusion, infection control** —
+
+**Communication, consent and end-of-life care** —
+
+**Documentation** —
+
+### D3. Avoidable factors
+
+| Factor group | Factor | Major / minor | Evidence |
+| --- | --- | --- | --- |
+| Patient / family | | | |
+| Provider (clinical decisions and skills) | | | |
+| Health system — facility (drugs, equipment, beds, staff, diagnostics) | | | |
+| Health system — referral and transport | | | |
+| Administrative (policy, roster, supervision) | | | |
+
+### D4. Mental health lens (Mental Healthcare Act 2017)
+
+- Screening: [Yes / No / Unclear] — [reason]
+- [If yes: self-harm management, psychiatry referral, Section 115 presumption of severe stress, capacity and consent, Section 97 restraint, delirium, withdrawal, psychotropic safety, family support and staff postvention]
+
+### D5. Good practice to acknowledge
+
+- [Finding — source]
+
+---
+
+## PART E — CAUSE OF DEATH, CERTIFICATION AND MEDICOLEGAL PROCESS
+
+### E1. MCCD (Form 4, RBD Act 1969 as amended 2023)
+
+| Line | As certified | Interval | Reviewer's corrected chain | Interval | ICD-10 |
+| --- | --- | --- | --- | --- | --- |
+| I(a) Immediate cause | | | | | |
+| I(b) Due to | | | | | |
+| I(c) Due to | | | | | |
+| I(d) Underlying cause | | | | | |
+| II Other significant conditions | | | | | |
+| Manner of death | | | | | [External cause code, if injury/poisoning] |
+| Pregnancy status (women 15–49) | | | | | |
+
+### E2. MCCD quality
+
+| Check | Result |
+| --- | --- |
+| Major errors | [mode of dying as cause / wrong sequence / ill-defined underlying cause / multiple causes on one line / manner–MLC conflict] |
+| Minor errors | [abbreviations / missing intervals / illegible or unsigned / no registration number / pregnancy status omitted] |
+| Certified by (grade) and within 24 h | |
+| Sent to Registrar (CRS) and copy to nearest relative (Section 10, RBD Amendment Act 2023) | [Documented / not documented] |
+
+### E3. Medicolegal process
+
+| Check | Result |
+| --- | --- |
+| MLC registered / police intimation time | |
+| Inquest (BNSS 2023 Section 194; magistrate inquiry Section 196 where applicable) | |
+| Post-mortem requested / done / report | |
+| Autopsy concordance (Goldman class) | [class or "report awaited"] |
+| Body handover documented | |
+
+---
+
+## PART F — GRADING
+
+| Phase (Structured Judgement Review) | Score (1–5) | Explicit judgement |
+| --- | --- | --- |
+| Admission and initial care | | |
+| Ongoing care | | |
+| Care during procedure | | |
+| Peri-operative care | | |
+| End-of-life care | | |
+| **Overall** | | |
+
+- **Hogan preventability [1–6]:** [justification — evidence for and against]
+- **Avoidability (Indian classification):** [Hogan 1–2 Not avoidable · 3 Possibly avoidable · 4–6 Avoidable]
+- **NCEPOD [A–F]:** [justification]
+- **Points for committee decision:** [any grade where reviewers could reasonably differ]
+
+---
+
+## PART G — ROOT CAUSE ANALYSIS (Tier 3 only)
+
+### G1. Care delivery problems
+1. [date-time — deviation — source]
+
+### G2. Contributory factors (fishbone)
+- **Patient:**
+- **People (staff):**
+- **Process / protocol:**
+- **Equipment / supplies / drugs:**
+- **Environment:**
+- **Organisation / management:**
+
+### G3. 5 Whys (per major care delivery problem)
+
+### G4. Recurrence risk
+Likelihood [1–5] × Severity [1–5] = [ ] — [low / moderate / high]
+
+### G5. Questions for the RCA team (staff interviews)
+- [ ]
+
+---
+
+## PART H — RECOMMENDATIONS AND ACTION TAKEN REPORT
+
+### H1. Learning points for teaching (maximum 3)
+1.
+
+### H2. Action plan
+
+| No. | Level | Action | Strength | Responsible (designation) | Due (working days) | Evidence of completion | Status |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| 1 | [Unit / Department / Hospital / District / State] | | [Strong / Intermediate / Weak] | | | | Open |
+
+*Due dates count working days only, excluding Saturdays, Sundays and Tamil Nadu Government holidays. The Status column becomes the Action Taken Report at the next meeting.*
+
+### H3. Issues for escalation beyond the hospital
+
+- [e.g. PHC antidote stock to Deputy Director of Health Services; ventilator capacity to the Directorate]
+
+---
+
+## PART I — REPORTING AND COMPLIANCE CHECKLIST
+
+| Requirement | Applies? | Done / due |
+| --- | --- | --- |
+| Death reviewed within 30 days (institutional audit policy; NQAS ME G6.1 death audit) | | |
+| MCCD issued, sent to Registrar, copy to nearest relative | | |
+| Maternal death — notified within 24 h; facility-based review (MDSR guidelines) | | |
+| Neonatal / child death — child death review | | |
+| Adverse drug reaction reported to PvPI | | |
+| Healthcare-associated infection notified to infection control | | |
+| Sentinel event reported to Medical Superintendent / Dean within 24 h | | |
+| Included in monthly death audit return to the Directorate [verify current format] | | |
+| Institutional Ethics Committee approval if used for teaching beyond the department or for publication | | |
+
+---
+
+## PART J — VERIFICATION AND SIGN-OFF
+
+### J1. Points the human reviewer must verify
+- [ ] [Judgement that depends on uncertain OCR or a missing page — page reference]
+
+### J2. Sign-off
+
+| Role | Name | Signature | Date |
+| --- | --- | --- | --- |
+| Reviewer 1 | | | |
+| Reviewer 2 | | | |
+| Head of Department (treating) — comments seen | | | |
+| Convenor, Death Audit Committee | | | |
+| Chairperson (Dean / Medical Superintendent) | | | |
+
+---
+
+## ANNEXURE 1 — FULL TIMELINE
+
+| Date-time | Event | By (role) | Source |
+| --- | --- | --- | --- |
+
+## ANNEXURE 2 — DOMAIN CHECKLIST (A–Q)
+
+| Domain | Scores (M / P / N / ND / NA) | ★ red flag | Comment |
+| --- | --- | --- | --- |
+| A Pre-hospital and referral | | | |
+| B Triage and emergency | | | |
+| C Assessment and diagnosis | | | |
+| D Investigations | | | |
+| E Treatment | | | |
+| F Monitoring and escalation | | | |
+| G Critical care and resuscitation | | | |
+| H Surgery, anaesthesia, procedures | | | |
+| I Medication safety | | | |
+| J Transfusion | | | |
+| K Infection prevention | | | |
+| L Nursing care | | | |
+| M Communication and consent | | | |
+| N End-of-life care | | | |
+| O System and resources | | | |
+| P Documentation | | | |
+| Q Death declaration and post-death | | | |
+
+*M met · P partly met · N not met · ND not documented · NA not applicable · ★ red-flag item scored N*
+
+## ANNEXURE 3 — RECORD INTAKE AND OCR NOTES
+
+| Section (intake checklist) | Present / partial / absent | Pages |
+| --- | --- | --- |
+
+- OCR corrections that change clinical meaning:
+- Illegible or uncertain values:
