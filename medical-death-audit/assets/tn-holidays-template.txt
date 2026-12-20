@@ -1,0 +1,10 @@
+# Tamil Nadu Government public holidays — one date per line, YYYY-MM-DD.
+# Copy the dates from the current year's Government Order on public holidays
+# (Public (Miscellaneous) Department). Do not guess: the list changes every year,
+# and some festival dates move. Text after '#' is ignored.
+# Used by: analyze_deaths.py --holidays (holiday admissions/deaths)
+#          action_register.py --holidays (due dates in working days)
+#
+# Example format (verify every date against the G.O. before use):
+# 2027-01-01  # New Year's Day
+# 2027-01-26  # Republic Day

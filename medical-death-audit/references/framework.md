@@ -377,6 +377,7 @@ The report is written for an Indian government teaching hospital. Indian convent
 | Maternal and child deaths | MoHFW MDSR operational guidelines (notification within 24 h, facility-based review); Child Death Review guidelines | Separate notification and proforma in addition to this report |
 | Drug safety | Pharmacovigilance Programme of India (PvPI) ADR reporting | ADR reported |
 | Insurance | CMCHIS-PMJAY (Tamil Nadu) | Out-of-pocket purchases under cover are a system failure |
+| Personal data | Digital Personal Data Protection Act 2023; hospital confidentiality policy | Identifiers removed before analysis (`deidentify.py`); de-identified outputs only |
 
 ### 12.3 Tamil Nadu specifics
 

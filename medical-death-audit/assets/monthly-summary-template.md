@@ -74,6 +74,9 @@ Needs hospital denominators (supply from MRD): gross and net death rate, departm
 
 ## 7. Action Taken Report on previous meeting's actions
 
+*Generate with `action_register.py report --as-of <meeting date> --holidays <TN holiday list>` and paste the Summary and Overdue tables here.*
+
+
 | No. | Meeting / case | Action | Responsible | Due | Status (completed / in progress / not started) | Evidence |
 | --- | --- | --- | --- | --- | --- | --- |
 | | | | | | | |
@@ -89,6 +92,18 @@ Needs hospital denominators (supply from MRD): gross and net death rate, departm
 | Issue | Escalate to | Cases |
 | --- | --- | --- |
 | | [Deputy Director of Health Services / 108 coordinator / Directorate] | |
+
+## 7b. Trends and fair comparisons (needs MRD denominators)
+
+| Analysis | Result | Signal? |
+| --- | --- | --- |
+| Gross / net death rate p-chart (`mortality_spc.py pchart`) | [this month vs limits] | [Y/N] |
+| Funnel plot by unit (`mortality_spc.py funnel`) | [units outside 95% / 99.8% limits] | [Y/N] |
+| Risk-adjusted O/E (`mortality_spc.py oe`, if admission data available) | [units with CI above 1; c-statistic] | [Y/N] |
+| Treating unit responses received on time | [n/N] | |
+| Reviewer agreement this quarter (`reliability.py`) | [kappa for avoidability, n] | |
+
+*A signal is a reason to look at a unit's deaths, not a judgement of the unit.*
 
 ## 8. Reporting compliance
 
