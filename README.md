@@ -101,7 +101,10 @@ A medical-college-grade death audit workflow. It turns photographed, OCR'd hospi
 - **MCCD & Medicolegal Audit:** Certified vs corrected cause-of-death chain with ICD-10 and external cause codes; RBD Act 2023 transmission; BNSS 2023 Sections 194/196 checks.
 - **Structured Reports:** Fixed Parts A–J case report, root cause analysis (fishbone, 5 Whys), an action plan that becomes the Action Taken Report, and a monthly committee summary.
 - **Batch Statistics:** A 63-column dataset and `analyze_deaths.py` (pandas/matplotlib) producing about 15 tables and 12 figures: sociodemographics, admission and death timing including TN Government holidays, causes of death, process delays, avoidability and death rates.
-- **Confidentiality:** De-identified input and output only; never invents G.O. or circular numbers.
+- **Quality & Rigour:** Dataset validator, shared standards library, pre-release self-check with confidence ratings, and inter-rater agreement (kappa) between AI draft and reviewers.
+- **Fair Comparisons:** Monthly p-charts, funnel plots by unit, and risk-adjusted observed/expected mortality; specialty modules for maternal, neonatal/child, surgical, trauma, ICU and inpatient-suicide deaths with NEWS2/RTS/ISS/TRISS/P-POSSUM calculators.
+- **Committee Cycle:** Print-ready Word/PDF reports, de-identified meeting slides, treating-unit right of reply, an Action Taken Report register with working-day due dates, and a governance pack (terms of reference, SOP, learning bulletin).
+- **Confidentiality:** De-identification script for OCR input, de-identified outputs only; never invents G.O. or circular numbers.
 
 </details>
 
@@ -136,13 +139,34 @@ skills/
 │   ├── assets/
 │   │   ├── case-report-template.md
 │   │   ├── dataset-template.csv
-│   │   └── monthly-summary-template.md
+│   │   ├── monthly-summary-template.md
+│   │   ├── reliability-scores-template.csv
+│   │   ├── spc-admissions-template.csv
+│   │   ├── spc-monthly-template.csv
+│   │   ├── spc-units-template.csv
+│   │   ├── tn-holidays-template.txt
+│   │   ├── unit-response-form.md
+│   │   └── governance/
+│   │       ├── committee-terms-of-reference.md
+│   │       ├── death-audit-sop.md
+│   │       └── learning-bulletin-template.md
 │   ├── references/
 │   │   ├── data-dictionary.md
 │   │   ├── framework.md
-│   │   └── ocr-and-case-sheet.md
+│   │   ├── ocr-and-case-sheet.md
+│   │   ├── self-check.md
+│   │   ├── specialty-modules.md
+│   │   └── standards.md
 │   └── scripts/
-│       └── analyze_deaths.py
+│       ├── action_register.py
+│       ├── analyze_deaths.py
+│       ├── build_report.py
+│       ├── deidentify.py
+│       ├── make_slides.py
+│       ├── mortality_spc.py
+│       ├── reliability.py
+│       ├── scores.py
+│       └── validate_dataset.py
 ├── Test-Ninja/
 │   ├── SKILL.md
 │   └── references/

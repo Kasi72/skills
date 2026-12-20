@@ -49,7 +49,7 @@
 
 ### A3. Principal findings (maximum 5, in order of impact)
 
-1. [Finding — evidence page]
+1. [Finding — evidence page] *(confidence: high / moderate / low — see references/self-check.md)*
 
 ### A4. Priority actions (maximum 3; full list in Part H)
 
@@ -157,6 +157,17 @@
 ### D5. Good practice to acknowledge
 
 - [Finding — source]
+
+### D6. Specialty module
+
+*Only when a module in `references/specialty-modules.md` applies (MAT, NEO/CH, POST-OP/ANAES, trauma, ICU, inpatient suicide). Otherwise write "Not applicable".*
+
+- Module applied and why:
+- Extra data (from the case sheet; NR if not recorded):
+- Score(s) with components, or "not calculable — [component] not recorded":
+- Module checklist exceptions [page]:
+- Module classification:
+- External notifications required / done:
 
 ---
 
@@ -271,12 +282,38 @@ Likelihood [1–5] × Severity [1–5] = [ ] — [low / moderate / high]
 
 ---
 
-## PART J — VERIFICATION AND SIGN-OFF
+## PART J — VERIFICATION, TREATING UNIT RESPONSE AND SIGN-OFF
 
 ### J1. Points the human reviewer must verify
 - [ ] [Judgement that depends on uncertain OCR or a missing page — page reference]
+- Self-check done: [n] findings re-verified; [changes made]; moderate/low-confidence findings: [list]
 
-### J2. Sign-off
+### J2. Treating unit response (right of reply)
+
+*Send `unit-response-form.md`, with Part A3 copied into it, to the treating unit chief. Record the reply here; do not rewrite the analysis above.*
+
+| Item | Entry |
+| --- | --- |
+| Form sent / response due (5 working days) / received | [DD/MM/YYYY] / [DD/MM/YYYY] / [DD/MM/YYYY or not received] |
+| Findings agreed | [nos.] |
+| Findings disputed (unit's reason in brief) | [no. — reason] |
+| Factual corrections accepted | [what changed, where] |
+| Additional records supplied | [e.g. night nursing chart] |
+| Committee decision on each dispute | [upheld / modified / withdrawn — reason] |
+
+### J3. Reviewer agreement
+
+| Grade | AI draft | Reviewer 1 | Reviewer 2 | Final (committee) |
+| --- | --- | --- | --- | --- |
+| Avoidability | | | | |
+| Main delay | | | | |
+| SJR overall | | | | |
+| Hogan | | | | |
+| NCEPOD | | | | |
+
+*Reviewers grade independently before seeing each other's or the draft's scores. Record each in `reliability_scores.csv` for the quarterly agreement report.*
+
+### J4. Sign-off
 
 | Role | Name | Signature | Date |
 | --- | --- | --- | --- |
