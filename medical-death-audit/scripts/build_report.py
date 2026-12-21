@@ -227,7 +227,9 @@ def setup_page(doc, prof):
     hp.paragraph_format.tab_stops.add_tab_stop(right_tab, WD_TAB_ALIGNMENT.RIGHT)
     add_inline(hp, prof.get("institution", ""), size=9.5, bold=True, color=NAVY)
     hp.add_run("\t")
-    add_inline(hp, prof.get("header_right", ""), size=8.5, color=GREY)
+    # Running chapter: shows the current Heading 1 text on the right of the header
+    add_field(hp, 'STYLEREF "Heading 1" \\* MERGEFORMAT', size=8.5, color=GREY,
+              placeholder=prof.get("header_right", ""))
     spacing(hp, 0, 0)
     if prof.get("address") or prof.get("department"):
         hp2 = sec.header.add_paragraph()
@@ -568,7 +570,7 @@ def to_pdf(docx_path):
               "foreach($t in $d.TablesOfContents){$t.Update()};$d.Fields.Update()|Out-Null;"
               "foreach($s in $d.Sections){foreach($h in $s.Footers){$h.Range.Fields.Update()|Out-Null}};"
               "foreach($t in $d.TablesOfContents){$t.Update()};"
-              f"$d.ExportAsFixedFormat('{os.path.abspath(pdf)}',17);"
+              f"$d.ExportAsFixedFormat('{os.path.abspath(pdf)}', 17, $false, 0, 0, 0, 0, 0, $true, $true, 1, $true, $true, $false);"
               "try{$d.Close(0)}catch{};try{$w.Quit()}catch{};"
               "try{[void][Runtime.InteropServices.Marshal]::ReleaseComObject($w)}catch{}")
         # PowerShell 7 (pwsh) first: Windows PowerShell 5.1 often fails to bind Word's COM interface.
