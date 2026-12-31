@@ -52,9 +52,47 @@ FONT, MONO, SYMBOL = "Calibri", "Consolas", "Segoe UI Symbol"
 # Glyphs that Calibri does not reliably ship in its PDF-embedded subset; when a
 # cell or run contains any of these we fall back to SYMBOL for that run so the
 # glyph renders in the PDF instead of appearing as a blank.
-SYMBOL_GLYPHS = frozenset("\u2610\u2611\u2612\u2713\u2714\u2715\u2716\u25A0\u25A1\u25CF\u25CB\u25C6\u25CA\u25D6\u25D7\u2588\u2591\u2592\u2593")
+SYMBOL_GLYPHS = frozenset(
+    # tick/box/bullet/geometric shapes already handled
+    "\u2610\u2611\u2612\u2713\u2714\u2715\u2716\u25A0\u25A1\u25CF\u25CB\u25C6\u25CA\u25D6\u25D7\u2588\u2591\u2592\u2593"
+    # math comparison and operator glyphs that Calibri's embedded PDF subset often
+    # drops (audits saw "\u2265" render as "2"): force a symbol-font fallback.
+    "\u2264\u2265\u2260\u2248\u2261\u00B1\u00D7\u00F7\u221E\u2211\u2206\u03BC"
+    # arrows and typographic marks also seen missing (process-flow arrows, bullets).
+    "\u2190\u2192\u2191\u2193\u2194\u21D2\u00B7\u2219\u2022\u2020\u2021\u00B0\u2032\u2033\u2014\u2013"
+)
 # Date and short-code patterns that should not wrap mid-token inside table cells.
 _NOWRAP_RE = re.compile(r"^(?:\d{1,2}/\d{1,2}/\d{2,4}|\d{1,2}:\d{2}(?::\d{2})?|[A-Z][A-Z0-9]*(?:-[A-Z0-9]+){2,})$")
+# LaTeX math-mode artifacts (e.g. $\frac{15}{26}$, $18/12/2026$, $n=26$, $EF \leq 30\%$)
+# that some LLM drafts smuggle into tables. We never render as true math; we strip the
+# math-mode wrappers and rewrite the few constructs we expect to see so the cell reads
+# as plain text ("15/26", "18/12/2026", "n=26", "EF <= 30%") in the audit report.
+_MATH_INLINE = re.compile(r"\$([^$\n]{1,120})\$")
+_MATH_FRAC = re.compile(r"\\(?:frac|dfrac|tfrac)\s*\{([^{}]{1,40})\}\s*\{([^{}]{1,40})\}")
+_MATH_CMD = {
+    r"\leq": "<=", r"\geq": ">=", r"\le": "<=", r"\ge": ">=", r"\neq": "!=", r"\ne": "!=",
+    r"\approx": "~", r"\pm": "+/-", r"\times": "x", r"\cdot": "*", r"\%": "%",
+    r"\to": "->", r"\rightarrow": "->", r"\leftarrow": "<-", r"\alpha": "alpha",
+    r"\beta": "beta", r"\mu": "mu", r"\sigma": "sigma", r"\chi": "chi",
+    r"\text": "", r"\mathrm": "", r"\mathit": "", r"\mathbf": "", r"\,": " ", r"\;": " ",
+}
+
+
+def demath(s):
+    """Strip inline LaTeX math wrappers and the few commands we expect to see.
+
+    Death audit tables must read as plain text. A model-emitted "$\\frac{15}{26}$"
+    rendered as stacked fractions breaks alignment and fails for screen readers;
+    "$18/12/2026$" shows up italic in math mode. We rewrite them before the run is
+    added so the whole renderer stays unaware of math mode.
+    """
+    def _repl(m):
+        inner = m.group(1)
+        inner = _MATH_FRAC.sub(lambda f: f"{f.group(1).strip()}/{f.group(2).strip()}", inner)
+        for cmd, rep in _MATH_CMD.items():
+            inner = inner.replace(cmd, rep)
+        return inner
+    return _MATH_INLINE.sub(_repl, s)
 TEXT_WIDTH_CM = 17.0  # A4 21 cm minus 2 x 2 cm margins
 INLINE = re.compile(r"(\*\*[^*]+\*\*|`[^`]+`|\*[^*\s][^*]*\*)")
 PLACEHOLDER = "[Name of Government Medical College Hospital]"
@@ -143,6 +181,7 @@ def add_field(paragraph, instr, size=None, color=None, bold=False, placeholder="
 
 
 def add_inline(p, text, size=None, bold=False, color=None, italic=False, font=None):
+    text = demath(text)
     for part in INLINE.split(text):
         if not part:
             continue
@@ -179,6 +218,17 @@ def _cell_nowrap(cell):
     for old in tcPr.findall(qn("w:noWrap")):
         tcPr.remove(old)
     tcPr.append(_el("w:noWrap"))
+
+
+def _set_doc_flag(doc, tag, val):
+    """Set a boolean flag on the document's settings.xml (e.g. autoHyphenation)."""
+    settings = doc.settings.element
+    ns = qn("w:" + tag)
+    for old in settings.findall(ns):
+        settings.remove(old)
+    el = OxmlElement("w:" + tag)
+    el.set(qn("w:val"), val)
+    settings.append(el)
 
 
 def spacing(p, before=0, after=0, line=None):
@@ -236,8 +286,17 @@ def setup_page(doc, prof):
     sec = doc.sections[0]
     sec.page_width, sec.page_height = Cm(21), Cm(29.7)
     sec.left_margin = sec.right_margin = Cm(2.0)
-    sec.top_margin, sec.bottom_margin = Cm(2.3), Cm(2.0)
-    sec.header_distance, sec.footer_distance = Cm(1.0), Cm(0.9)
+    # Running header carries institution + current chapter on two lines, so the body
+    # needs ~2.6 cm clear above it or an H1 at the top of a page collides with the
+    # header rule. The 2.3 cm margin in earlier builds was too tight.
+    sec.top_margin, sec.bottom_margin = Cm(2.6), Cm(2.0)
+    sec.header_distance, sec.footer_distance = Cm(1.1), Cm(0.9)
+    # Disable Word's automatic hyphenation at the document level. Audits of earlier
+    # PDFs showed cells like "working( days)" and "16:10-16::40" where Word broke
+    # across the soft hyphen boundary of a bracketed token; turning hyphenation
+    # off removes that whole class of artefact.
+    _set_doc_flag(doc, "autoHyphenation", "false")
+    _set_doc_flag(doc, "doNotHyphenateCaps", "true")
     if prof.get("cover"):
         sec.different_first_page_header_footer = True
     right_tab = Cm(TEXT_WIDTH_CM)
