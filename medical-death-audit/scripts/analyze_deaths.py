@@ -382,7 +382,7 @@ def build_tables(df):
         # (ICD-10 chapter XIX / underlying S00-T98), NOT all audited deaths. Earlier
         # builds divided by n which inflated "No external cause" to ~92% of a 25-case
         # month and made intent percentages impossible to compare across months.
-        inj_mask = df.get("cod_underlying_icd", pd.Series(dtype=str)).fillna("").str.match(r"^[ST]")
+        inj_mask = df.get("cod_underlying_icd", pd.Series(dtype=str)).fillna("").str.upper().str.match(r"^[ST]")
         n_inj = int(inj_mask.sum())
         ext = df.loc[inj_mask, "cod_external_icd"].map(external_intent).dropna()
         if n_inj:

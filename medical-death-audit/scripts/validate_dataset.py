@@ -219,11 +219,12 @@ def main():
                 continue
             if not ICD.match(v):
                 hint = ""
-                if ICD_DIGIT_TYPO.match(v):
-                    # `150.1` was typed as digits where the first `1` should be the
-                    # letter `I`; suggest `I50.1` by swapping that leading `1` for `I`.
-                    suggest = ("I" + v[1:]) if v[:1] == "1" else ("I" + v)
-                    hint = f" (did you mean '{suggest}'? Circulatory codes use letter I, not digit 1)"
+                if ICD_DIGIT_TYPO.match(v) and v[:1] == "1":
+                    # Classic drafting typo: `150.1` where the first `1` should be
+                    # letter `I` (circulatory chapter). Swap that one digit for
+                    # the letter. For other leading digits (`2`, `3`...) the fix is
+                    # ambiguous (`250.1` is not `I250.1`), so no hint is emitted.
+                    hint = f" (did you mean 'I{v[1:]}'? Circulatory codes use letter I, not digit 1)"
                 E(col, f"'{v}' is not an ICD-10 code like J18.9{hint}")
         if d["cod_underlying_icd"] == "NR":
             E("cod_underlying_icd", "required; drives cause-of-death statistics")
@@ -241,7 +242,10 @@ def main():
         if under[:1] in ("S", "T"):
             if ext in no_ext:
                 E("cod_external_icd", "injury/poisoning underlying cause needs an external cause code (V01-Y98)")
-        if ext in ("NR", "None"):
+        elif ext in ("NR", "None"):
+            # Only nag about the NA/NR/None distinction when the row is NOT an injury/
+            # poisoning case; an injury row already errored on the previous check, and
+            # advising "use NA when there is no injury" would contradict it.
             W("cod_external_icd", f"use NA (not {ext}) when there is no injury or poisoning")
         if ext not in no_ext:
             if not ICD.match(ext) or ext[:1] not in "VWXY":
