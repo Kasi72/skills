@@ -29,9 +29,11 @@
 | Died (date, time, day) | |
 | Admission-to-death interval | [h] · [<24 h / 24–48 h / >48 h] |
 | Final diagnosis | |
-| MLC / post-mortem | [Y/N] · [done / report awaited / not done] |
+| MLC indicated / registered / post-mortem | [Y/N indicated] · [Y/N registered] · [done / report awaited / not done] |
 | Insurance | [CMCHIS-PMJAY / none / not recorded] |
 | Category codes | [framework 3.1] |
+
+> **No raw identifiers.** Do not paste IP / UHID / MRD / MLC numbers, patient or relative names, phone, Aadhaar or addresses anywhere in the report, Annexure 1 included. Everything has been (or must be) run through `scripts/deidentify.py` before compilation; the audit case code is the only link to the chart. Record a missed raw identifier as a finding in Part J1 and strip it.
 
 ### A2. Audit verdict
 
@@ -75,7 +77,7 @@
 | Provisional diagnosis | | |
 | Comorbidities / Charlson index | | |
 | Arrival vitals / GCS / NEWS2 | | |
-| MLC number allotted / police intimation time | [Y/N, time — no number repeated] | |
+| MLC indicated / registered / police intimation time | [Indicated Y/N · Registered Y/N · time] | |
 | Case sheet received | [pages; missing pages or sections] | |
 | OCR quality | [Good / Fair / Poor — notes] | |
 
@@ -284,8 +286,15 @@ Likelihood [1–5] × Severity [1–5] = [ ] — [low / moderate / high]
 
 ## PART J — VERIFICATION, TREATING UNIT RESPONSE AND SIGN-OFF
 
-### J1. Points the human reviewer must verify
-- [ ] [Judgement that depends on uncertain OCR or a missing page — page reference]
+### J1. Reviewer verification queue
+
+All drafting prompts that read `[verify current ESC/ACC guidance]`, `[verify institutional policy]`, `[verify current G.O./circular]`, `[verify the current Makkalai Thedi Maruthuvam scheme]`, `[verify selection between codes]` etc. **live here only** — they must not be scattered through Parts B–H, where they break committee reading. When the draft needs one, write the question into the table below and leave the body text clean.
+
+| # | Section | Question for the human reviewer | Evidence to check | Resolved |
+| --- | --- | --- | --- | --- |
+| 1 | [e.g. E1] | [e.g. choose between I25.2 and I25.5] | [p./guideline] | [Y/N, decided value] |
+
+- [ ] Judgements that depend on uncertain OCR or a missing page — [page reference]
 - Self-check done: [n] findings re-verified; [changes made]; moderate/low-confidence findings: [list]
 
 ### J2. Treating unit response (right of reply)

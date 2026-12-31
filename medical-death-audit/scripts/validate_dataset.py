@@ -14,16 +14,29 @@ import re
 import sys
 from datetime import datetime
 
+SCHEMA_VERSION = 2
+# Schema v2 (Dec 2026) splits three columns that drifted across case audits:
+#   referral_delay_h -> onset_to_arrival_h + referral_to_arrival_h  (symptom onset vs
+#       PHC referral-slip to arrival; mixing them made Table 2 incomparable);
+#   mlc              -> mlc_indicated + mlc_registered  (so missed MLCs are visible
+#       in monthly stats instead of hidden behind a single Y/N);
+#   ventilated       -> niv_used + invasive_ventilation  (so terminal CPR intubation
+#       isn't counted as the patient being "on a ventilator").
+# One new column, drug_resistance_icd, carries U-chapter resistance codes alongside
+# the main ICD-10 chain. Writers must use schema v2 going forward.
 COLUMNS = [
     "case_code", "age_years", "sex", "district", "residence", "occupation", "education",
     "marital_status", "insurance", "adm_datetime", "death_datetime", "arrival_mode",
-    "referral_source", "referral_delay_h", "triage_category", "mlc", "department",
+    "referral_source", "onset_to_arrival_h", "referral_to_arrival_h", "triage_category",
+    "mlc_indicated", "mlc_registered", "department",
     "first_location", "place_of_death", "comorbidities", "charlson_index", "sbp", "hr", "rr",
     "spo2", "gcs", "news2_arrival", "door_to_doctor_min", "to_senior_review_h",
     "to_consultant_h", "to_antibiotic_h", "icu_needed", "icu_admitted", "icu_refused_bed",
-    "icu_wait_h", "ventilated", "surgery_done", "escalation_missed", "tests_not_done",
+    "icu_wait_h", "niv_used", "invasive_ventilation",
+    "surgery_done", "escalation_missed", "tests_not_done",
     "cpr_attempted", "dnar_documented", "cod_immediate", "cod_immediate_icd", "cod_underlying",
-    "cod_underlying_icd", "cod_contributory_icd", "mccd_major_errors", "mccd_minor_errors",
+    "cod_underlying_icd", "cod_contributory_icd", "drug_resistance_icd",
+    "mccd_major_errors", "mccd_minor_errors",
     "mccd_error_types", "autopsy_done", "tier", "expected_death", "sjr_overall", "hogan",
     "ncepod", "contrib_factors", "domain_fail", "psy_dimension", "category_codes",
     "ocr_quality", "uncertain_fields", "cod_external_icd", "main_delay",
@@ -41,11 +54,18 @@ ENUM = {
     "arrival_mode": {"108", "PrivateAmbulance", "OwnVehicle", "Police", "InterUnit", "Other", "NR"},
     "referral_source": {"Self", "PHC", "CHC_GH", "DistrictHQ", "Private", "OtherMCH", "NR"},
     "triage_category": {"Red", "Yellow", "Green", "NR"},
-    "mlc": YN, "icu_needed": YN, "icu_admitted": YN, "icu_refused_bed": YN, "ventilated": YN,
+    "mlc_indicated": YN, "mlc_registered": {"Y", "N", "NA", "NR"},
+    "icu_needed": YN, "icu_admitted": YN, "icu_refused_bed": YN,
+    "niv_used": YN, "invasive_ventilation": YN,
     "escalation_missed": YN, "cpr_attempted": YN, "dnar_documented": YN,
+    # Oncology, Haematology and Neurosurgery added in v2 so oncology and
+    # haemato-oncology deaths do not spill into "Other" and disappear from
+    # Table 2 / Figure 7b. Keep this enum in sync with the cover-field options
+    # the case-report-template offers.
     "department": {"Medicine", "Surgery", "OG", "Paediatrics", "Neonatology", "Orthopaedics",
                    "Neurology", "Neurosurgery", "Cardiology", "Nephrology", "Gastro",
-                   "Pulmonology", "Psychiatry", "Emergency", "Other"},
+                   "Pulmonology", "Psychiatry", "Emergency",
+                   "Oncology", "Haematology", "Other"},
     "first_location": {"ED", "Ward", "ICU", "HDU", "LabourRoom", "NR"},
     "place_of_death": {"ED", "Ward", "ICU", "HDU", "OT", "LabourRoom", "NR"},
     "surgery_done": {"Emergency", "Elective", "N", "NR"},
@@ -72,7 +92,10 @@ MINOR_TYPES = {"Abbreviation", "NoInterval", "Illegible", "MaternalOmitted"}
 CONTRIB_LEVELS = {"Patient", "Prehospital", "Clinician", "Team", "Task", "Environment", "Organisation"}
 # (column, min, max, allow NA)
 NUMERIC = [
-    ("age_years", 0, 110, False), ("referral_delay_h", 0, 2000, False), ("charlson_index", 0, 37, False),
+    ("age_years", 0, 110, False),
+    ("onset_to_arrival_h", 0, 10000, True),   # NA for unknown-onset (e.g. found down)
+    ("referral_to_arrival_h", 0, 240, True),   # NA when self-referred
+    ("charlson_index", 0, 37, False),
     ("sbp", 0, 300, False), ("hr", 0, 250, False), ("rr", 0, 80, False), ("spo2", 0, 100, False),
     ("gcs", 3, 15, False), ("news2_arrival", 0, 20, False), ("door_to_doctor_min", 0, 1440, False),
     ("to_senior_review_h", 0, 2000, False), ("to_consultant_h", 0, 2000, False),
@@ -80,7 +103,11 @@ NUMERIC = [
     ("mccd_major_errors", 0, 5, False), ("mccd_minor_errors", 0, 4, False),
     ("sjr_overall", 1, 5, False), ("hogan", 1, 6, False),
 ]
+# Strict ICD-10 shape: a letter and two digits, optional dot + 1-2 alphanumerics.
+# The `1` vs `I` confusion ("150.1" for "I50.1") shows up as a leading digit,
+# which the regex rejects outright; we add a targeted hint in the error text.
 ICD = re.compile(r"^[A-Z][0-9]{2}(\.[0-9A-Z]{1,2})?$")
+ICD_DIGIT_TYPO = re.compile(r"^[0-9]{2,3}(\.[0-9A-Z]{1,2})?$")
 SUSPECT_UNDERLYING = re.compile(r"^(R|I46|I49\.9|J96|R09|R57|R99)", re.I)
 MODE_WORDS = re.compile(r"cardio\s*-?\s*respiratory arrest|cardiac arrest|respiratory failure|cardio pulmonary arrest", re.I)
 
@@ -183,11 +210,21 @@ def main():
                         E(col, f"{d[col]} h is after death ({h:.1f} h); use NR if no review before death")
                 except ValueError:
                     pass
-        # ICD
-        for col in ("cod_immediate_icd", "cod_underlying_icd"):
-            v = d[col]
-            if v not in ("NR", "") and not ICD.match(v):
-                E(col, f"'{v}' is not an ICD-10 code like J18.9")
+        # ICD. Classic drafting typo is digit `1` for letter `I` on circulatory codes
+        # ("150.1" for "I50.1"). Flag digit-leading codes with a targeted hint so the
+        # mistake is caught before Table 5 misclassifies the chapter.
+        for col in ("cod_immediate_icd", "cod_underlying_icd", "drug_resistance_icd"):
+            v = d.get(col, "")
+            if v in ("NR", "NA", "None", ""):
+                continue
+            if not ICD.match(v):
+                hint = ""
+                if ICD_DIGIT_TYPO.match(v):
+                    # `150.1` was typed as digits where the first `1` should be the
+                    # letter `I`; suggest `I50.1` by swapping that leading `1` for `I`.
+                    suggest = ("I" + v[1:]) if v[:1] == "1" else ("I" + v)
+                    hint = f" (did you mean '{suggest}'? Circulatory codes use letter I, not digit 1)"
+                E(col, f"'{v}' is not an ICD-10 code like J18.9{hint}")
         if d["cod_underlying_icd"] == "NR":
             E("cod_underlying_icd", "required; drives cause-of-death statistics")
         if SUSPECT_UNDERLYING.match(d["cod_underlying_icd"]):
@@ -209,8 +246,10 @@ def main():
         if ext not in no_ext:
             if not ICD.match(ext) or ext[:1] not in "VWXY":
                 E("cod_external_icd", f"'{ext}' must be V01-Y98 or NA")
-            if d["mlc"] == "N":
-                W("mlc", f"external cause {ext} recorded but MLC = N; confirm and report as a medicolegal gap")
+            if d["mlc_indicated"] == "N":
+                W("mlc_indicated", f"external cause {ext} recorded but MLC indicated = N; confirm and report as a medicolegal gap")
+            if d["mlc_indicated"] == "Y" and d["mlc_registered"] == "N":
+                W("mlc_registered", "MLC indicated but not registered: track as a measurable medicolegal gap in the monthly summary")
         # MCCD consistency
         types = set(d["mccd_error_types"].split(";")) - {"None"}
         try:
@@ -249,8 +288,8 @@ def main():
             W("category_codes", "psy_dimension = Y but PSY not tagged")
         if d["place_of_death"] in ("ICU", "HDU") and "ICU" not in cats:
             W("category_codes", "died in ICU/HDU but ICU not tagged")
-        if d["mlc"] == "Y" and "MLC" not in cats:
-            W("category_codes", "MLC = Y but MLC not tagged")
+        if d["mlc_indicated"] == "Y" and "MLC" not in cats:
+            W("category_codes", "MLC indicated but MLC not tagged in category_codes")
         if d["icu_admitted"] == "Y" and d["icu_needed"] == "N":
             E("icu_needed", "ICU admitted but ICU needed = N")
         if d["icu_refused_bed"] == "Y" and d["icu_needed"] != "Y":

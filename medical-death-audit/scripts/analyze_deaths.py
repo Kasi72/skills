@@ -44,6 +44,23 @@ DAYS = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"]
 SHIFTS = ["Morning 08-14", "Evening 14-20", "Night 20-08"]
 STANDARDS = {"door_to_doctor_min": (10, "min"), "to_senior_review_h": (4, "h"),
              "to_consultant_h": (24, "h"), "to_antibiotic_h": (1, "h")}
+# Short, readable names for the A-Q care domains used in Figure 10 / Table 10 so
+# the y-axis no longer reads as bare letters that mean nothing to a committee.
+DOMAIN_LABELS = {
+    "A": "A: Pre-hospital/referral", "B": "B: Triage/emergency",
+    "C": "C: Assessment/diagnosis", "D": "D: Investigations",
+    "E": "E: Treatment", "F": "F: Monitoring/escalation",
+    "G": "G: Critical care", "H": "H: Surgery/anaesthesia",
+    "I": "I: Medication safety", "J": "J: Transfusion",
+    "K": "K: Infection prevention", "L": "L: Nursing care",
+    "M": "M: Communication/consent", "N": "N: End-of-life",
+    "O": "O: System/resources", "P": "P: Documentation",
+    "Q": "Q: Death declaration",
+}
+# Columns that are only applicable to a subset of cases. The completeness table
+# counts missingness over the APPLICABLE denominator (excluding NA), so a 100%
+# natural-death month no longer shows cod_external_icd as a documentation gap.
+OPTIONAL_COLUMNS = {"to_antibiotic_h", "icu_wait_h", "cod_external_icd", "cod_contributory_icd"}
 
 
 # ---------------------------------------------------------------- helpers
@@ -61,7 +78,9 @@ def npct(k, n, ci=False):
     if n == 0:
         return "0/0"
     s = f"{k}/{n} ({100 * k / n:.0f}%)"
-    if ci:
+    # Wilson CI on n<5 is so wide (e.g. [0-79] on 1/1) it reads as statistical
+    # noise, not a finding. Hide the CI for small denominators; keep the count.
+    if ci and n >= 5:
         lo, hi = wilson(k, n)
         s += f" [{lo:.0f}-{hi:.0f}]"
     return s
@@ -72,6 +91,12 @@ def cont_summary(s):
     n = len(s)
     if n == 0:
         return "no data", 0
+    # Reporting IQR/range on a single observation misleads committees ("median 31.4
+    # (IQR 31.4-31.4)"). Fall back to the raw value for n<=2 and widen guards for n<5.
+    if n == 1:
+        return f"single case, value {s.iloc[0]:.1f}", n
+    if n == 2:
+        return f"n=2, values {s.iloc[0]:.1f} and {s.iloc[1]:.1f}", n
     normal = False
     if sps is not None and n >= 8 and s.nunique() > 2:
         try:
@@ -80,6 +105,8 @@ def cont_summary(s):
             normal = False
     med, q1, q3 = s.median(), s.quantile(0.25), s.quantile(0.75)
     txt = f"median {med:.1f} (IQR {q1:.1f}-{q3:.1f}); range {s.min():.1f}-{s.max():.1f}"
+    if n < 5:
+        txt = f"small n={n}; " + txt
     if normal:
         txt = f"mean {s.mean():.1f} ± {s.std():.1f}; " + txt
     return txt, n
@@ -208,7 +235,8 @@ def known(series):
 def load(path, holidays):
     df = pd.read_csv(path, dtype=str, keep_default_na=False)
     df = df.replace({"": np.nan})
-    num_cols = ["age_years", "referral_delay_h", "charlson_index", "sbp", "hr", "rr", "spo2", "gcs",
+    num_cols = ["age_years", "onset_to_arrival_h", "referral_to_arrival_h",
+                "charlson_index", "sbp", "hr", "rr", "spo2", "gcs",
                 "news2_arrival", "door_to_doctor_min", "to_senior_review_h", "to_consultant_h",
                 "to_antibiotic_h", "icu_wait_h", "tests_not_done", "mccd_major_errors",
                 "mccd_minor_errors", "tier", "sjr_overall", "hogan"]
@@ -294,13 +322,15 @@ def build_tables(df):
 
     rows = []
     for col, lab in [("arrival_mode", "Arrival mode"), ("referral_source", "Referral source"),
-                     ("triage_category", "Triage category"), ("mlc", "Medicolegal case"),
+                     ("triage_category", "Triage category"),
+                     ("mlc_indicated", "MLC indicated"), ("mlc_registered", "MLC registered (of indicated)"),
                      ("department", "Department"), ("first_location", "First location")]:
         if col in df:
             rows += cat_rows(df, col, lab)
     rows += cat_rows(df, "adm_shift", "Admission shift", SHIFTS)
     rows += cat_rows(df, "adm_daytype", "Admission day type", ["Weekday", "Saturday", "Sunday", "Holiday"])
-    rows.append(cont_row(df, "referral_delay_h_num", "Onset-to-arrival (h)"))
+    rows.append(cont_row(df, "onset_to_arrival_h_num", "Onset-to-arrival (h)"))
+    rows.append(cont_row(df, "referral_to_arrival_h_num", "Referral-to-arrival (h, non-self)"))
     T["Table 2. Admission and referral characteristics (n = %d)" % n] = pd.DataFrame(rows, columns=C)
 
     rows = multi_rows(df, "comorbidities", "Comorbidities")
@@ -348,12 +378,20 @@ def build_tables(df):
         T["Table 5b. Leading underlying causes (n = %d)" % n] = pd.DataFrame(rows, columns=["Underlying cause", "n", "%"])
 
     if "cod_external_icd" in df:
-        ext = df["cod_external_icd"].map(external_intent).dropna()
-        if len(ext):
+        # The denominator for an intent breakdown is injury+poisoning deaths only
+        # (ICD-10 chapter XIX / underlying S00-T98), NOT all audited deaths. Earlier
+        # builds divided by n which inflated "No external cause" to ~92% of a 25-case
+        # month and made intent percentages impossible to compare across months.
+        inj_mask = df.get("cod_underlying_icd", pd.Series(dtype=str)).fillna("").str.match(r"^[ST]")
+        n_inj = int(inj_mask.sum())
+        ext = df.loc[inj_mask, "cod_external_icd"].map(external_intent).dropna()
+        if n_inj:
             vc = ext.value_counts()
-            rows = [[k, npct(int(v), n, ci=True)] for k, v in vc.items()]
-            rows.append(["No external cause recorded", npct(n - len(ext), n)])
-            T["Table 5c. Intent of injury and poisoning deaths (n = %d) [95%% CI]" % n] = pd.DataFrame(rows, columns=["External cause / intent", "n/N (%) [95% CI]"])
+            rows = [[k, npct(int(v), n_inj, ci=True)] for k, v in vc.items()]
+            if n_inj - len(ext) > 0:
+                rows.append(["Injury/poisoning death with no external cause coded",
+                             npct(n_inj - len(ext), n_inj)])
+            T["Table 5c. Intent of injury and poisoning deaths (injury n = %d, of %d total) [95%% CI]" % (n_inj, n)] = pd.DataFrame(rows, columns=["External cause / intent", "n/N (%) [95% CI]"])
 
     ct = pd.crosstab(df["icd_chapter"], df["age_group"].astype(object).fillna("NR"))
     if "sex" in df:
@@ -375,7 +413,9 @@ def build_tables(df):
             over = int((s > std).sum())
             rows.append([col.replace("_", " "), f"n={k}", txt, f"> {std} {unit}: {npct(over, k)}"])
     for col, lab in [("icu_needed", "ICU needed"), ("icu_admitted", "ICU admitted"),
-                     ("icu_refused_bed", "ICU needed, no bed"), ("ventilated", "Ventilated"),
+                     ("icu_refused_bed", "ICU needed, no bed"),
+                     ("niv_used", "NIV used (any duration)"),
+                     ("invasive_ventilation", "Invasive ventilation (not terminal CPR)"),
                      ("escalation_missed", "Escalation missed")]:
         if col in df:
             m = int(known(df[col]).sum())
@@ -418,7 +458,7 @@ def build_tables(df):
         dv = split_multi(df["domain_fail"]).value_counts()
         for d in list("ABCDEFGHIJKLMNOPQ"):
             if d in dv:
-                rows.append(["Domain failure", d, npct(int(dv[d]), n), "", ""])
+                rows.append(["Domain failure", DOMAIN_LABELS.get(d, d), npct(int(dv[d]), n), "", ""])
     T["Table 10. Contributory factors and domain failures (n = %d)" % n] = pd.DataFrame(rows, columns=["Type", "Item", "Cases n/N (%)", "Major", "Minor"])
 
     rows = []
@@ -535,6 +575,9 @@ def figures(df, outdir, title):
         ax.set_theta_zero_location("N"); ax.set_theta_direction(-1)
         ax.set_xticks(th[::3]); ax.set_xticklabels([f"{h:02d}:00" for h in range(0, 24, 3)])
         ax.set_yticklabels([]); ax.set_title(f"{lab} hour (n = {int(s.sum())})")
+    # Widen horizontal space so "06:00" on the left polar plot and "18:00" on the
+    # right do not collide into "06:0018:00" (seen in earlier PDFs).
+    fig.subplots_adjust(wspace=0.45)
     fig.suptitle("Figure 3. 24-hour clock of admission and death times", x=0.02, y=1.06, ha="left")
     F.append(("Figure 3. 24-hour clock", save(fig, outdir, "fig03_clock.png")))
     # 4 heatmap
@@ -630,7 +673,9 @@ def figures(df, outdir, title):
         ax.barh([levels[i] for i in order], [mn[i] for i in order], left=[mj[i] for i in order], color=LIGHT, label="Minor")
         ax.legend(frameon=False); ax.set_title("Contributory factor levels (cases)")
         dv = split_multi(df.get("domain_fail", pd.Series(dtype=str))).value_counts().sort_values()
-        axes[1].barh(dv.index, dv.values, color=GREY); axes[1].set_title("Domains with failures (cases)")
+        # Replace bare domain letters with short readable labels on the y-axis.
+        dv_labels = [DOMAIN_LABELS.get(k, k) for k in dv.index]
+        axes[1].barh(dv_labels, dv.values, color=GREY); axes[1].set_title("Domains with failures (cases)")
         fig.suptitle(f"Figure 10. What went wrong (n = {n})", x=0.02, y=1.06, ha="left")
         F.append(("Figure 10. Contributory factors and domain failures", save(fig, outdir, "fig10_contributory.png")))
     # 11 MCCD errors
@@ -644,8 +689,12 @@ def figures(df, outdir, title):
             ax.set_xticks([]); ax.set_title(f"Figure 11. MCCD errors (n = {n}); blue = major", loc="left")
             F.append(("Figure 11. MCCD errors", save(fig, outdir, "fig11_mccd_errors.png")))
     # 12 monthly run chart
+    # A run chart with a median line across 2 points is visually misleading; the
+    # "median" is just the midpoint of two values. Require at least 6 months of
+    # data before drawing one. With fewer months, the batch narrative already
+    # shows the numbers in Table 4, so no figure is produced.
     months = df["death_month"].replace("NaT", np.nan).dropna().unique()
-    if len(months) >= 2:
+    if len(months) >= 6:
         g = df.groupby("death_month")
         m = pd.DataFrame({"Deaths": g.size(),
                           "Avoidable %": g["avoidable"].apply(lambda s: 100 * (s == True).sum() / max(1, s.notna().sum())),  # noqa: E712
@@ -664,14 +713,32 @@ def figures(df, outdir, title):
 
 # ---------------------------------------------------------------- report
 def missingness(df, cols):
+    """Separate not-applicable (NA) from not-recorded (NR). Optional columns
+    (`to_antibiotic_h`, `icu_wait_h`, `cod_external_icd`, `cod_contributory_icd`)
+    are structurally NA for many cases (no sepsis, non-ICU death, natural death,
+    no Part II), so earlier builds that flagged 85-92% missingness on them as a
+    "documentation finding" were pure noise. Count NR over the applicable
+    denominator; show NA separately."""
     rows = []
     n = len(df)
     for c in cols:
-        if c in df:
-            miss = int((~known(df[c])).sum())
-            if miss:
-                rows.append([c, npct(miss, n), "documentation finding (>30%)" if miss / n > 0.3 else ""])
-    return pd.DataFrame(rows, columns=["Variable", "Not recorded", "Note"])
+        if c not in df:
+            continue
+        s = df[c].astype(str)
+        na = int(s.isin(["NA"]).sum())
+        nr = int(s.isin(["NR", "nan"]).sum())
+        applic = n - na
+        if nr == 0 and (c not in OPTIONAL_COLUMNS or na == 0):
+            continue
+        pct = (nr / applic * 100) if applic else 0.0
+        note = ""
+        if c in OPTIONAL_COLUMNS and na:
+            note = f"NA in {na}/{n} (not applicable); NR denominator = {applic}"
+        if pct > 30 and applic >= 5:
+            note = (note + "; " if note else "") + "documentation finding (>30% of applicable)"
+        rows.append([c, npct(nr, applic) if applic else "no applicable cases",
+                     f"{na}" if na else "", note])
+    return pd.DataFrame(rows, columns=["Variable", "Not recorded (of applicable)", "NA (not applicable)", "Note"])
 
 
 def main():
