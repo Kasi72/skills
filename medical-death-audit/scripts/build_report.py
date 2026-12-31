@@ -48,7 +48,13 @@ NAVY_HEX, ACCENT_HEX, GOLD_HEX = "1F3864", "2E75B6", "C9A227"
 LIGHT_HEX, BAND_HEX, RULE_HEX, CODE_HEX = "EAF1FB", "F3F6FA", "BFC9D9", "F7F7F7"
 NAVY, ACCENT, GOLD = RGBColor.from_string(NAVY_HEX), RGBColor.from_string(ACCENT_HEX), RGBColor.from_string(GOLD_HEX)
 GREY, DARK, WHITE = RGBColor(0x59, 0x59, 0x59), RGBColor(0x26, 0x26, 0x26), RGBColor(0xFF, 0xFF, 0xFF)
-FONT, MONO = "Calibri", "Consolas"
+FONT, MONO, SYMBOL = "Calibri", "Consolas", "Segoe UI Symbol"
+# Glyphs that Calibri does not reliably ship in its PDF-embedded subset; when a
+# cell or run contains any of these we fall back to SYMBOL for that run so the
+# glyph renders in the PDF instead of appearing as a blank.
+SYMBOL_GLYPHS = frozenset("\u2610\u2611\u2612\u2713\u2714\u2715\u2716\u25A0\u25A1\u25CF\u25CB\u25C6\u25CA\u25D6\u25D7\u2588\u2591\u2592\u2593")
+# Date and short-code patterns that should not wrap mid-token inside table cells.
+_NOWRAP_RE = re.compile(r"^(?:\d{1,2}/\d{1,2}/\d{2,4}|\d{1,2}:\d{2}(?::\d{2})?|[A-Z][A-Z0-9]*(?:-[A-Z0-9]+){2,})$")
 TEXT_WIDTH_CM = 17.0  # A4 21 cm minus 2 x 2 cm margins
 INLINE = re.compile(r"(\*\*[^*]+\*\*|`[^`]+`|\*[^*\s][^*]*\*)")
 PLACEHOLDER = "[Name of Government Medical College Hospital]"
@@ -156,9 +162,23 @@ def add_inline(p, text, size=None, bold=False, color=None, italic=False, font=No
             r.font.size = Pt(size)
         if color is not None:
             r.font.color.rgb = color
+        # If this run holds a glyph Calibri does not reliably embed in PDFs,
+        # fall back to a font that does. Explicit font= still wins.
         if font:
             r.font.name = font
+        elif r.text and any(ch in SYMBOL_GLYPHS for ch in r.text):
+            r.font.name = SYMBOL
+            r._r.get_or_add_rPr().get_or_add_rFonts().set(qn("w:hAnsi"), SYMBOL)
     return p
+
+
+def _cell_nowrap(cell):
+    """Mark the whole cell as no-wrap so date-shaped or code-shaped tokens do not
+    break mid-value (e.g. 28/02/2027 wrapping as 28/02/20 / 27)."""
+    tcPr = cell._tc.get_or_add_tcPr()
+    for old in tcPr.findall(qn("w:noWrap")):
+        tcPr.remove(old)
+    tcPr.append(_el("w:noWrap"))
 
 
 def spacing(p, before=0, after=0, line=None):
@@ -227,8 +247,11 @@ def setup_page(doc, prof):
     hp.paragraph_format.tab_stops.add_tab_stop(right_tab, WD_TAB_ALIGNMENT.RIGHT)
     add_inline(hp, prof.get("institution", ""), size=9.5, bold=True, color=NAVY)
     hp.add_run("\t")
-    # Running chapter: shows the current Heading 1 text on the right of the header
-    add_field(hp, 'STYLEREF "Heading 1" \\* MERGEFORMAT', size=8.5, color=GREY,
+    # Running chapter: shows the current Heading 1 text on the right of the header.
+    # `\l` picks the *last* Heading 1 on the current page (falls back to the nearest
+    # preceding one), so a page that starts with a fresh H1 shows the new chapter,
+    # not the previous one. `\n` suppresses non-letter/non-digit noise.
+    add_field(hp, 'STYLEREF "Heading 1" \\l \\n \\* MERGEFORMAT', size=8.5, color=GREY,
               placeholder=prof.get("header_right", ""))
     spacing(hp, 0, 0)
     if prof.get("address") or prof.get("department"):
@@ -390,6 +413,10 @@ def add_table(doc, lines, title):
             cell = row.cells[j]
             cell.width = widths[j]
             cell.vertical_alignment = WD_CELL_VERTICAL_ALIGNMENT.CENTER
+            # Empty data cells get an en-dash so blanks are explicit in the PDF
+            # ("empty by design" vs. "glyph failed to render").
+            if i > 0 and not txt.strip():
+                txt = "\u2013"
             p = cell.paragraphs[0]; spacing(p, 1, 1, 1.0)
             if i == 0:
                 shade_cell(cell, NAVY_HEX)
@@ -398,6 +425,10 @@ def add_table(doc, lines, title):
                 if i % 2 == 0:
                     shade_cell(cell, BAND_HEX)
                 add_inline(p, txt, size=fs, bold=(j == 0 and ncol == 2), color=NAVY if (j == 0 and ncol == 2) else None)
+            # Keep date-shaped and code-shaped tokens on one line inside the cell.
+            stripped = re.sub(r"[*`]", "", txt).strip()
+            if stripped and _NOWRAP_RE.match(stripped):
+                _cell_nowrap(cell)
             if i < keep_rows - 1:
                 p.paragraph_format.keep_with_next = True
     p = doc.add_paragraph(); spacing(p, 0, 6)
