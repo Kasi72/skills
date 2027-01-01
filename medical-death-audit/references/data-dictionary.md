@@ -1,6 +1,6 @@
 # Data dictionary for the deaths dataset (one row per case)
 
-**Schema version 2 (Dec 2026).** 67 columns. v2 splits three v1 columns that drifted across case audits (`referral_delay_h`, `mlc`, `ventilated`) and adds `drug_resistance_icd`. Rename v1 files only after re-coding the split fields: do not simply copy a v1 value into both halves. Write one row per audited case into `deaths_dataset.csv` using exactly these column names, in this order (the header is in `assets/dataset-template.csv`). `scripts/analyze_deaths.py` and `scripts/validate_dataset.py` both read schema v2.
+**Schema version 3 (Jan 2027).** 76 columns. v3 adds 9 per-line MCCD columns so the validator can run the structural checks ported from CauseChainLens (MIT, NCHS HB2023): `cod_line_a`, `cod_line_b`, `cod_line_c`, `cod_line_d`, `cod_part_ii`, and the matching `interval_a`, `interval_b`, `interval_c`, `interval_d`. v2 rows stay valid — the validator accepts either schema and only fires structure checks when per-line data is present. v2 (Dec 2026) split `referral_delay_h`, `mlc` and `ventilated` and added `drug_resistance_icd`. Write one row per audited case into `deaths_dataset.csv` using exactly these column names, in this order (the header is in `assets/dataset-template.csv`). `scripts/analyze_deaths.py` reads v2 core columns; `scripts/validate_dataset.py` reads v3.
 
 ## Coding rules
 
@@ -85,6 +85,15 @@
 | 65 | uncertain_fields | `;` list of column names / None | |
 | 66 | cod_external_icd | ICD-10 code (V01–Y98) / NA | External cause for injury and poisoning deaths, e.g. `X68` intentional self-poisoning by pesticide, `W19` fall, `V89` road traffic. `NA` for natural deaths. Must be populated whenever Part E1 of the report carries a V/W/X/Y code; the validator errors if a S/T underlying cause is left without one |
 | 67 | main_delay | None / 1 / 2 / 3a / 3b | Main delay in the Three Delays model (framework 12.1): 1 seeking care, 2 reaching facility, 3a casualty care, 3b ward/ICU care |
+| 68 | cod_line_a | text / NA | Reviewer-corrected I(a) immediate cause, exactly as it will read on Form 4. Writing the MCCD line-by-line in its own column lets the validator run the CauseChainLens-ported structure checks (line gaps, duplicate lines, interval order, "due to" inside one line). NA only when the whole case was not certified (e.g. remains transferred before Form 4) |
+| 69 | cod_line_b | text / NA | I(b) antecedent cause, due to which I(a) arose. NA when the chain is one line only |
+| 70 | cod_line_c | text / NA | I(c) antecedent cause, due to which I(b) arose. NA when not used |
+| 71 | cod_line_d | text / NA | I(d) underlying cause, due to which I(c) arose. NA when not used |
+| 72 | cod_part_ii | text / NA | Part II other significant contributing conditions not in the chain; `;`-separated list when several (e.g. `Type 2 diabetes mellitus;Hypertension;Obesity`). NA when Part II is blank |
+| 73 | interval_a | interval / NA | Onset-to-death interval for I(a). Accepts `hours`, `2 days`, `about 3 months`, `< 1 hour`, ranges `2 to 5 days`, or `Unknown`. The validator parses these and flags `IntervalOrder` when a line below is shorter than the line above |
+| 74 | interval_b | interval / NA | Onset-to-death interval for I(b). NA when the line is NA |
+| 75 | interval_c | interval / NA | Onset-to-death interval for I(c). NA when the line is NA |
+| 76 | interval_d | interval / NA | Onset-to-death interval for I(d). NA when the line is NA |
 
 ## Derived by the script (do not enter)
 
