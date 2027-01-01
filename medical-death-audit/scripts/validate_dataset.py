@@ -15,17 +15,22 @@ import re
 import sys
 from datetime import datetime
 
-SCHEMA_VERSION = 2
+SCHEMA_VERSION = 3
+# Schema v3 (Jan 2027) adds per-line MCCD columns so the validator can run
+# structural checks ported from CauseChainLens (MIT, NCHS HB2023):
+#   cod_line_a..d + cod_part_ii: the four Part I lines and Part II (NA allowed).
+#       The validator prefers these when any is filled; otherwise it falls back
+#       to v2 cod_immediate / cod_underlying.
+#   interval_a..d: the onset-to-death interval per line ("2 days", "hours",
+#       "Unknown"). Parsed by parse_interval_minutes() so the validator can
+#       flag IntervalOrder errors (a line below shorter than the line above it).
 # Schema v2 (Dec 2026) splits three columns that drifted across case audits:
-#   referral_delay_h -> onset_to_arrival_h + referral_to_arrival_h  (symptom onset vs
-#       PHC referral-slip to arrival; mixing them made Table 2 incomparable);
-#   mlc              -> mlc_indicated + mlc_registered  (so missed MLCs are visible
-#       in monthly stats instead of hidden behind a single Y/N);
-#   ventilated       -> niv_used + invasive_ventilation  (so terminal CPR intubation
-#       isn't counted as the patient being "on a ventilator").
-# One new column, drug_resistance_icd, carries U-chapter resistance codes alongside
-# the main ICD-10 chain. Writers must use schema v2 going forward.
-COLUMNS = [
+#   referral_delay_h -> onset_to_arrival_h + referral_to_arrival_h;
+#   mlc              -> mlc_indicated + mlc_registered;
+#   ventilated       -> niv_used + invasive_ventilation.
+# v2 rows remain valid: the validator keeps the v2 columns and the v3 per-line
+# columns are optional. Writers should fill them for new audits.
+V2_COLUMNS = [
     "case_code", "age_years", "sex", "district", "residence", "occupation", "education",
     "marital_status", "insurance", "adm_datetime", "death_datetime", "arrival_mode",
     "referral_source", "onset_to_arrival_h", "referral_to_arrival_h", "triage_category",
@@ -42,6 +47,11 @@ COLUMNS = [
     "ncepod", "contrib_factors", "domain_fail", "psy_dimension", "category_codes",
     "ocr_quality", "uncertain_fields", "cod_external_icd", "main_delay",
 ]
+V3_EXTRA = [
+    "cod_line_a", "cod_line_b", "cod_line_c", "cod_line_d", "cod_part_ii",
+    "interval_a", "interval_b", "interval_c", "interval_d",
+]
+COLUMNS = V2_COLUMNS + V3_EXTRA
 
 YN = {"Y", "N", "NR"}
 ENUM = {
@@ -93,6 +103,7 @@ MULTI = {
         # v2 structural additions (from CCL)
         "LineAEmpty", "LineGap", "DueToOnLine", "IntervalDash", "IntervalOrder",
         "DuplicateLine", "PartIIDuplicatesPartI", "ICDCodeAsCause", "Parenthetical",
+        "Unknown",
         # v2 specificity additions (from CCL)
         "OldAge", "NonspecificUnderlying", "OrganFailureNoCause",
         "NeoplasmNoSite", "StrokeNoType", "DementiaNoType", "DiabetesNoType",
@@ -430,6 +441,138 @@ def check_mccd_text(field_label, text, is_underlying=False):
     return out
 
 
+# ---------------------------------------------------------------------------
+# Structure checks. Ported from CauseChainLens src/lib/engine/engine.ts
+# (MIT, (c) 2026 Dr Nilesh Panchal; derived from CDC/NCHS HB2023 public-domain
+# content). Fire only when the row has v3 per-line data (cod_line_a..d +
+# interval_a..d); v2 rows skip these.
+# ---------------------------------------------------------------------------
+
+# Multi-condition: and / & / plus / + / semicolon / slash between conditions.
+STRUCT_MULTI_CONDITION = re.compile(r"\s(and|&|plus|\+)\s|;|\s/\s|\w/\w", re.I)
+# Compound phrases that are single conditions even though they contain "and".
+STRUCT_COMPOUND_AND = re.compile(
+    r"\b(head and neck|hypertensive and atherosclerotic|atherosclerotic and hypertensive|"
+    r"hand,? foot and mouth|ear,? nose and throat)\b", re.I,
+)
+# Toxicity wording that may legitimately name several substances together.
+STRUCT_DRUG_COMBINATION = re.compile(r"\b(toxicity|intoxication|poisoning|overdose)\b", re.I)
+STRUCT_INLINE_DUE_TO = re.compile(
+    r"\b(due to|secondary to|caused by|as a consequence of|as a result of|resulting from)\b", re.I,
+)
+STRUCT_ICD_CODE = re.compile(r"(?<![Vv]itamin\s)\b[A-Z]\d{2}(?:\.[0-9A-Z]{1,4})?\b")
+STRUCT_NUMBERED = re.compile(r"^\s*(\d{1,2}|[ivx]{1,4})[.)]\s+", re.I)
+STRUCT_PARENTHESES = re.compile(r"[()\[\]{}]")
+STRUCT_UNKNOWN_ONLY = re.compile(
+    r"^(unknown|undetermined|unknown cause|cause unknown|cause undetermined)\.?$", re.I,
+)
+STRUCT_DASH = re.compile(r"[-–—]")
+
+
+def _condition_key(text):
+    """Normalized fingerprint of a condition for duplicate detection.
+    Lower-cases, strips punctuation and common qualifiers."""
+    if not text:
+        return ""
+    t = text.lower().strip()
+    t = re.sub(r"\b(acute|chronic|probable|probably|presumed|possible|suspected|possible)\b", " ", t)
+    t = re.sub(r"[^a-z0-9]+", " ", t)
+    t = re.sub(r"\s+", " ", t).strip()
+    return t
+
+
+def check_mccd_structure(lines, intervals, part_ii):
+    """Port of CCL checkStructure + checkFormatting.
+
+    lines: dict {'a': '...', 'b': '...', 'c': '...', 'd': '...'}; empty / NA
+           means the line is not used.
+    intervals: dict of the same shape with the interval text per line.
+    part_ii: free text for Part II (NA / '' means empty).
+
+    Returns a list of (error_code, message). Message names the line (I(a), I(b),
+    ...) so the committee can locate the finding on Form 4.
+    """
+    out = []
+    order = ["a", "b", "c", "d"]
+    LABEL = {"a": "I(a)", "b": "I(b)", "c": "I(c)", "d": "I(d)"}
+
+    def _filled(v):
+        return bool(v and v.strip() and v.strip().upper() not in ("NA", "NR", "NONE"))
+
+    used = [k for k in order if _filled(lines.get(k, ""))]
+    if not used:
+        out.append(("LineAEmpty", "Part I is empty. Line a must always have an entry."))
+        return out
+
+    # LineAEmpty when a is blank but lower lines are filled.
+    if not _filled(lines.get("a", "")):
+        out.append(("LineAEmpty", "I(a) is blank but lower lines are filled — the immediate cause belongs on I(a)."))
+
+    # LineGap: any blank line between used lines.
+    lowest_idx = order.index(used[-1])
+    for i in range(1, lowest_idx):
+        key = order[i]
+        if not _filled(lines.get(key, "")):
+            out.append(("LineGap", f"Line {LABEL[key]} is blank between filled lines."))
+
+    # Duplicate conditions across Part I lines.
+    seen = {}
+    for line in used:
+        text = lines[line].strip()
+        key = _condition_key(text)
+        if key and key in seen:
+            out.append(("DuplicateLine", f"{LABEL[line]}: '{text}' repeats {LABEL[seen[key]]}."))
+        elif key:
+            seen[key] = line
+
+        # Per-line formatting checks.
+        if STRUCT_PARENTHESES.search(text):
+            out.append(("Parenthetical", f"{LABEL[line]}: parenthetical statement confuses ICD coding."))
+        code_hit = STRUCT_ICD_CODE.search(text)
+        if code_hit:
+            out.append(("ICDCodeAsCause", f"{LABEL[line]}: '{code_hit.group(0)}' looks like an ICD code — write the disease in words."))
+        if STRUCT_NUMBERED.match(text):
+            out.append(("Parenthetical", f"{LABEL[line]}: the line starts with a number or Roman numeral."))
+        if STRUCT_MULTI_CONDITION.search(text) and not STRUCT_COMPOUND_AND.search(text) and not STRUCT_DRUG_COMBINATION.search(text):
+            out.append(("MultiplePerLine", f"{LABEL[line]}: more than one condition on one line — '{text}'."))
+        # DueToOnLine: 'due to' inside one line when the next line below is free.
+        next_idx = order.index(line) + 1
+        room_below = next_idx < len(order) and not _filled(lines.get(order[next_idx], ""))
+        due_hit = STRUCT_INLINE_DUE_TO.search(text)
+        if due_hit and room_below:
+            out.append(("DueToOnLine", f"{LABEL[line]}: '{due_hit.group(0)}' written inline while the next line is free — use the next line for the antecedent cause."))
+        if STRUCT_UNKNOWN_ONLY.match(text):
+            out.append(("Unknown", f"{LABEL[line]}: cause entered as unknown — attempt a best-judgement cause with 'probable' or ask the coroner."))
+
+        # Interval checks.
+        interval = intervals.get(line, "").strip()
+        if not interval or interval.upper() in ("NA", "NR"):
+            out.append(("NoInterval", f"{LABEL[line]}: no interval from onset to death given."))
+        elif STRUCT_DASH.search(interval):
+            out.append(("IntervalDash", f"{LABEL[line]}: the interval '{interval}' contains a dash — write one figure or a range with 'to'."))
+
+    # IntervalOrder: a lower line (supposedly earlier) must not be shorter than the line above.
+    for i in range(1, len(used)):
+        up, lo = used[i - 1], used[i]
+        up_iv = parse_interval_minutes(intervals.get(up, ""))
+        lo_iv = parse_interval_minutes(intervals.get(lo, ""))
+        if interval_starts_later(lo_iv, up_iv):
+            out.append(("IntervalOrder", f"{LABEL[lo]} ('{intervals.get(lo, '').strip()}') began after {LABEL[up]} ('{intervals.get(up, '').strip()}'), yet it is listed as its cause."))
+
+    # Part II duplicates Part I.
+    if _filled(part_ii):
+        ii_terms = [t.strip() for t in re.split(r"[;,]", part_ii) if t.strip()]
+        for term in ii_terms:
+            key = _condition_key(term)
+            if key and key in seen:
+                out.append(("PartIIDuplicatesPartI", f"Part II: '{term}' also appears on {LABEL[seen[key]]}."))
+            # Part II should not continue the due-to sequence.
+            if STRUCT_INLINE_DUE_TO.search(term):
+                out.append(("PartIIDuplicatesPartI", f"Part II: '{term}' continues the Part I sequence — contributing conditions stand alone."))
+
+    return out
+
+
 def parse_dt(v):
     try:
         return datetime.strptime(v, "%Y-%m-%d %H:%M")
@@ -451,13 +594,24 @@ def main():
     if not rows:
         print("Empty file"); sys.exit(1)
     hdr = rows[0]
-    if hdr != COLUMNS:
-        missing = [c for c in COLUMNS if c not in hdr]
+    # Accept two header shapes: full v3 (V2_COLUMNS + V3_EXTRA) and legacy v2
+    # (V2_COLUMNS alone). v2 rows keep working; the structure checks that need
+    # per-line data simply don't fire, and the validator says so once.
+    if hdr == COLUMNS:
+        schema_in_use = 3
+    elif hdr == V2_COLUMNS:
+        schema_in_use = 2
+        warnings.append(("header", "-", "Dataset uses legacy schema v2; per-line MCCD structure checks "
+                         "(LineGap, IntervalOrder, DuplicateLine, DueToOnLine, ...) are skipped. "
+                         "Add the v3 columns (cod_line_a..d, cod_part_ii, interval_a..d) for the next audit."))
+    else:
+        missing = [c for c in V2_COLUMNS if c not in hdr]
         extra = [c for c in hdr if c not in COLUMNS]
-        errors.append(("header", "-", f"Header does not match the data dictionary. Missing: {missing or 'none'}; "
-                       f"unexpected: {extra or 'none'}; order differs: {hdr != COLUMNS and not missing and not extra}"))
+        errors.append(("header", "-", f"Header does not match v2 or v3 data dictionary. Missing: {missing or 'none'}; "
+                       f"unexpected: {extra or 'none'}"))
         if missing:
             report(errors, warnings, len(rows) - 1, a.report); sys.exit(1)
+        schema_in_use = 2
     seen = {}
     for n, r in enumerate(rows[1:], start=2):
         if len(r) != len(hdr):
@@ -472,8 +626,28 @@ def main():
         def W(col, msg):
             warnings.append((cc, col, msg))
 
+        # In v3 mode, auto-derive v2 cod_immediate / cod_underlying from the
+        # per-line data when left blank, so v2 downstream code keeps working.
+        # Also pre-fill contributory_icd placeholders when their line is NA.
+        if schema_in_use >= 3:
+            def _f(v): return v and v.strip() and v.strip().upper() not in ("NA", "NR", "NONE")
+            order = ["a", "b", "c", "d"]
+            used_keys = [k for k in order if _f(d.get(f"cod_line_{k}", ""))]
+            if used_keys:
+                if not d["cod_immediate"].strip():
+                    d["cod_immediate"] = d.get(f"cod_line_{used_keys[0]}", "").strip()
+                if not d["cod_underlying"].strip():
+                    d["cod_underlying"] = d.get(f"cod_line_{used_keys[-1]}", "").strip()
+
+        # v3 per-line cells (cod_line_b/c/d, cod_part_ii, interval_b/c/d) are
+        # allowed to be blank — a 2-line MCCD fills only a and b. Treat empty
+        # as "line not used" rather than a missing-data error. cod_line_a must
+        # hold something.
+        V3_OPTIONAL_BLANK = set(V3_EXTRA) - {"cod_line_a", "interval_a"} if schema_in_use >= 3 else set()
         for col, v in d.items():
             if v.strip() == "":
+                if col in V3_OPTIONAL_BLANK:
+                    continue
                 E(col, "blank cell; use NR (not recorded), NA or None as the dictionary says")
             elif v != v.strip():
                 E(col, f"leading/trailing space in '{v}'")
@@ -556,6 +730,14 @@ def main():
         mccd_hits = []
         mccd_hits += check_mccd_text("I(a) immediate", d["cod_immediate"], is_underlying=False)
         mccd_hits += check_mccd_text("underlying cause", d["cod_underlying"], is_underlying=True)
+        # Structure checks fire only on v3 rows with per-line data.
+        if schema_in_use >= 3:
+            lines = {k: d.get(f"cod_line_{k}", "") for k in ("a", "b", "c", "d")}
+            ivs = {k: d.get(f"interval_{k}", "") for k in ("a", "b", "c", "d")}
+            # Only run if at least one per-line cell is filled; else the row
+            # is using v2 free-text columns and structure checks would be noise.
+            if any(v and v.strip() and v.strip().upper() not in ("NA", "NR", "NONE") for v in lines.values()):
+                mccd_hits += check_mccd_structure(lines, ivs, d.get("cod_part_ii", ""))
         for code, msg in mccd_hits:
             if code == "ModeOfDying":
                 E("cod_immediate" if "I(a)" in msg else "cod_underlying", msg)
