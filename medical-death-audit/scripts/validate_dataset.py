@@ -15,7 +15,13 @@ import re
 import sys
 from datetime import datetime
 
-SCHEMA_VERSION = 3
+SCHEMA_VERSION = 4
+# Schema v4 (Jan 2027) adds 10 MCCD Item 31-44 checkbox columns so the
+# validator can run CauseChainLens's manner and items checks (MIT, NCHS
+# HB2023): manner_of_death, me_contacted, injury_date/place/at_work/
+# description, transport_role, autopsy_findings_used, tobacco_contributed,
+# pregnancy_status. v2 and v3 rows stay valid (the checks that need these
+# fields skip when the fields are absent).
 # Schema v3 (Jan 2027) adds per-line MCCD columns so the validator can run
 # structural checks ported from CauseChainLens (MIT, NCHS HB2023):
 #   cod_line_a..d + cod_part_ii: the four Part I lines and Part II (NA allowed).
@@ -51,7 +57,13 @@ V3_EXTRA = [
     "cod_line_a", "cod_line_b", "cod_line_c", "cod_line_d", "cod_part_ii",
     "interval_a", "interval_b", "interval_c", "interval_d",
 ]
-COLUMNS = V2_COLUMNS + V3_EXTRA
+V4_EXTRA = [
+    "manner_of_death", "me_contacted",
+    "injury_date", "injury_place", "injury_at_work", "injury_description",
+    "transport_role",
+    "autopsy_findings_used", "tobacco_contributed", "pregnancy_status",
+]
+COLUMNS = V2_COLUMNS + V3_EXTRA + V4_EXTRA
 
 YN = {"Y", "N", "NR"}
 ENUM = {
@@ -87,6 +99,18 @@ ENUM = {
     "psy_dimension": {"Y", "N", "Unclear"},
     "ocr_quality": {"Good", "Fair", "Poor"},
     "main_delay": {"None", "1", "2", "3a", "3b"},
+    # v4 Item 31-44 checkboxes (MCCD Form 4). NR = not recorded on this copy;
+    # NA = not applicable to this case (e.g. pregnancy_status for a male).
+    "manner_of_death": {"Natural", "Accident", "Suicide", "Homicide",
+                        "Pending", "Undetermined", "NR"},
+    "me_contacted": {"Y", "N", "NA", "NR"},
+    "injury_at_work": {"Y", "N", "NA", "NR"},
+    "transport_role": {"Driver", "Passenger", "Pedestrian", "Cyclist",
+                       "Motorcyclist", "Other", "NA", "NR"},
+    "autopsy_findings_used": {"Y", "N", "NA", "NR"},
+    "tobacco_contributed": {"Y", "N", "Probably", "Unknown", "NA", "NR"},
+    "pregnancy_status": {"NotPregnant", "PregnantAtDeath", "Within42d",
+                         "Within1y", "Unknown", "NA", "NR"},
 }
 MULTI = {
     "comorbidities": {"DM", "HTN", "CAD", "CKD", "CLD", "COPD", "Asthma", "TB", "HIV", "Malignancy",
@@ -110,6 +134,13 @@ MULTI = {
         "InfectionNoOrganism", "DrugNotNamed", "CareComplication",
         # v2 manner / external (from CCL)
         "MannerMissing", "ExternalNatural", "MLCNotRegistered",
+        # v4 manner + items additions (from CCL checkManner / checkItems)
+        "MEReferral", "MEReferralCheck", "MENotContacted", "MEItemMissing",
+        "InjuryItems", "InjuryLowestLine", "TransportRole",
+        "MannerPending", "MannerUndetermined",
+        "AutopsyMissing", "AutopsyFindings",
+        "TobaccoMissing", "TobaccoConsider",
+        "PregnancyMissing", "PregnancyMale", "PregnancyAgeVerify", "PregnancyCause",
         "None",
     },
     "category_codes": {"BD", "ED-24", "D-48", "LATE", "ICU", "POST-OP", "ANAES", "MAT", "NEO", "CH",
@@ -119,6 +150,7 @@ MULTI = {
 MAJOR_TYPES = {
     "ModeOfDying", "WrongSequence", "IllDefined", "MultiplePerLine", "MannerConflict",
     "LineAEmpty", "OldAge", "MannerMissing", "ExternalNatural", "ICDCodeAsCause",
+    "MENotContacted",
 }
 MINOR_TYPES = {
     "Abbreviation", "NoInterval", "Illegible", "MaternalOmitted",
@@ -573,6 +605,148 @@ def check_mccd_structure(lines, intervals, part_ii):
     return out
 
 
+# ---------------------------------------------------------------------------
+# Manner + items checks. Ported from CauseChainLens src/lib/engine/engine.ts
+# checkManner and checkItems (MIT, (c) 2026 Dr Nilesh Panchal; NCHS HB2023).
+# Indian adaptation: "medical examiner or coroner" -> "police surgeon /
+# inquest authority / MLC registry" (CrPC/BNSS 2023 section 174/194).
+# ---------------------------------------------------------------------------
+
+# NCHS HB2023 p. 33: conditions that may need ME / coroner referral.
+ME_REFERRAL_REFER = re.compile(
+    r"\b(asphyxia|asphyxiation|bolus|food bolus|choking|drug abuse|alcohol abuse|substance abuse|"
+    r"drug overdose|alcohol overdose|intoxication|toxicity|epidural hae?matoma|exsanguination|"
+    r"fall|fracture|fractured|fractures|hip fracture|hyperthermia|hypothermia|"
+    r"open reduction|subdural hae?matoma|surgery|surgical|postoperative|post-operative|"
+    r"operation|operative|thermal burn|chemical burn|burns?)\b", re.I,
+)
+ME_REFERRAL_CHECK = re.compile(
+    r"\b(pulmonary emboli|pulmonary embolism|pulmonary embolus|seizure disorder|sepsis|"
+    r"subarachnoid hae?morrhage)\b", re.I,
+)
+
+
+def check_mccd_manner(ws, all_text, lines_used_text=""):
+    """Port of checkManner. ws is the dict of v4 fields.
+
+    lines_used_text is the text of the lowest Part I line (for the
+    InjuryLowestLine check). all_text is every MCCD text field joined.
+    """
+    out = []
+    manner = (ws.get("manner_of_death", "") or "").strip()
+    manner_l = manner.lower()
+
+    if manner == "NR" or not manner:
+        out.append(("MannerMissing", "Manner of death (Item 37) is not selected."))
+    if manner_l == "pending":
+        out.append(("MannerPending", "Manner of death is pending investigation — will need re-certification once findings are final."))
+    if manner_l == "undetermined":
+        out.append(("MannerUndetermined", "Manner of death is 'Could not be determined' — ensure autopsy, toxicology and inquest findings were considered."))
+
+    has_external = bool(EXTERNAL_CAUSE_WORDS.search(all_text))
+    external_natural = False
+    if manner_l == "natural" and has_external:
+        external_natural = True
+        out.append(("ExternalNatural", "Cause-of-death text mentions an injury or poisoning, but manner is 'Natural'."))
+
+    me = (ws.get("me_contacted", "") or "").strip().upper()
+    # ME referral hints (only when the case is certified Natural and ME not contacted).
+    if manner_l in ("natural", "", "nr") and me != "Y" and not external_natural:
+        if ME_REFERRAL_REFER.search(all_text):
+            out.append(("MEReferral", "Cause-of-death text names a condition on the NCHS list of possible late effects of injury (surgery, burns, fall, fracture, overdose, subdural/epidural haematoma). Item 31 does not show the inquest authority / police surgeon was informed."))
+        if ME_REFERRAL_CHECK.search(all_text):
+            out.append(("MEReferralCheck", "Cause-of-death text names a condition that can occasionally be a late effect of injury (sepsis, PE, SAH, seizure disorder). Check if recent trauma was ruled out."))
+
+    if manner_l in ("accident", "suicide", "homicide") and me == "N":
+        out.append(("MENotContacted", f"Manner is '{manner}' but Item 31 says the inquest authority / police surgeon was NOT informed — mandatory under CrPC 174 / BNSS 2023 section 194."))
+    if me in ("", "NR"):
+        out.append(("MEItemMissing", "Item 31 (inquest authority contacted) is not answered."))
+
+    non_natural = manner_l not in ("", "nr", "natural")
+    if non_natural or has_external:
+        missing = []
+        if not (ws.get("injury_place", "") or "").strip() or (ws.get("injury_place", "") or "").strip().upper() in ("NA", "NR"):
+            missing.append("injury place (Item 40)")
+        injury_work = (ws.get("injury_at_work", "") or "").strip().upper()
+        try:
+            age = float(ws.get("age_years", "0"))
+        except (TypeError, ValueError):
+            age = 0.0
+        if injury_work in ("", "NR") and age >= 14:
+            missing.append("injury at work (Item 41)")
+        if not (ws.get("injury_description", "") or "").strip() or (ws.get("injury_description", "") or "").strip().upper() in ("NA", "NR"):
+            missing.append("how the injury occurred (Item 43)")
+        if missing:
+            where = f"Manner is '{manner}'" if non_natural else "The cause mentions an injury or poisoning"
+            out.append(("InjuryItems", f"{where}, but these injury items are blank: {', '.join(missing)}."))
+        transport_hint = re.search(
+            r"\b(motor vehicle|vehicle|car|truck|motorcycle|bicycle|cyclist|bike|pedestrian|"
+            r"bus|train|aircraft|airplane|plane crash|boat|watercraft|collision|crash|"
+            r"driver|passenger|all-terrain|snowmobile|tractor|auto)\b",
+            all_text + " " + (ws.get("injury_description", "") or ""), re.I,
+        )
+        transport_role = (ws.get("transport_role", "") or "").strip().upper()
+        if transport_hint and transport_role in ("", "NR"):
+            out.append(("TransportRole", f"'{transport_hint.group(0)}' suggests a transportation injury, but Item 44 (transport role) is blank."))
+
+    if manner_l in ("accident", "suicide", "homicide") and lines_used_text:
+        if not EXTERNAL_CAUSE_WORDS.search(lines_used_text) and not ME_REFERRAL_REFER.search(lines_used_text):
+            out.append(("InjuryLowestLine", f"Manner is '{manner}' but the lowest Part I line does not describe an injury or poisoning — the external cause should be the underlying cause."))
+
+    return out
+
+
+def check_mccd_items(ws, all_text):
+    """Port of checkItems. ws is the dict of v4 fields."""
+    out = []
+    autopsy = (ws.get("autopsy_done", "") or "").strip().upper()
+    autopsy_used = (ws.get("autopsy_findings_used", "") or "").strip().upper()
+    if autopsy in ("", "NR"):
+        out.append(("AutopsyMissing", "Item 33 (autopsy performed) is not answered."))
+    if autopsy == "Y" and autopsy_used in ("", "NR", "NA"):
+        out.append(("AutopsyFindings", "Autopsy was performed but Item 34 (findings used) is blank."))
+    if autopsy == "N" and autopsy_used == "Y":
+        out.append(("AutopsyFindings", "No autopsy was performed, so Item 34 should be blank."))
+
+    tobacco = (ws.get("tobacco_contributed", "") or "").strip()
+    if tobacco in ("", "NR"):
+        out.append(("TobaccoMissing", "Item 35 (tobacco use contributed) is not answered."))
+    tobacco_hint = re.search(
+        r"\b(emphysema|lung cancer|carcinoma of (the )?lung|cancer of (the )?lung|lung carcinoma|"
+        r"bronchogenic carcinoma|non-small cell lung|small cell lung|head and neck cancer|"
+        r"laryngeal|larynx|oropharyngeal|pharynx|carcinoma of tongue|copd|chronic obstructive)\b",
+        all_text, re.I,
+    )
+    if tobacco_hint and tobacco in ("N", ""):
+        out.append(("TobaccoConsider", f"Cause of death names '{tobacco_hint.group(0)}'; Item 35 is '{tobacco or 'blank'}'."))
+
+    sex = (ws.get("sex", "") or "").strip().upper()
+    pregnancy = (ws.get("pregnancy_status", "") or "").strip()
+    try:
+        age = float(ws.get("age_years", "0"))
+    except (TypeError, ValueError):
+        age = 0.0
+    pregnant_recently = pregnancy in ("PregnantAtDeath", "Within42d", "Within1y")
+
+    if sex == "F" and pregnancy in ("", "NR"):
+        in_range = 10 <= age <= 44
+        if in_range:
+            out.append(("PregnancyMissing", "Item 36 (pregnancy status) is blank; NCHS uses it to code maternal deaths in decedents aged 10-44."))
+        else:
+            out.append(("PregnancyMissing", "Item 36 (pregnancy status) is blank for a female decedent."))
+    if sex == "M" and pregnancy and pregnancy not in ("NA", "NR", "NotPregnant"):
+        out.append(("PregnancyMale", "Item 36 (pregnancy status) is answered for a male decedent."))
+    if sex == "F" and pregnant_recently and (age < 10 or age >= 45):
+        out.append(("PregnancyAgeVerify", f"Item 36 shows a pregnancy within the past year for a decedent aged {int(age)} — verify."))
+    if sex == "F" and pregnant_recently and 10 <= age <= 44 and not re.search(
+        r"\b(pregnan\w*|postpartum|post-partum|puerper\w*|obstetric\w*|eclampsia|preeclampsia|"
+        r"pre-eclampsia|ectopic|abortion|miscarriage|placent\w*|amniotic|peripartum|gestation\w*|"
+        r"cesarean|caesarean|hellp)\b", all_text, re.I):
+        out.append(("PregnancyCause", "Item 36 shows a recent pregnancy, but neither Part I nor Part II mentions pregnancy — add the maternal cause to the chain."))
+
+    return out
+
+
 def parse_dt(v):
     try:
         return datetime.strptime(v, "%Y-%m-%d %H:%M")
@@ -597,17 +771,24 @@ def main():
     # Accept two header shapes: full v3 (V2_COLUMNS + V3_EXTRA) and legacy v2
     # (V2_COLUMNS alone). v2 rows keep working; the structure checks that need
     # per-line data simply don't fire, and the validator says so once.
+    # Accept v2 (67 cols), v3 (76 cols) and v4 (86 cols). The validator
+    # only fires v3 structure checks on v3+ rows and v4 manner/items checks
+    # on v4 rows; missing columns are reported once in the header warning.
     if hdr == COLUMNS:
+        schema_in_use = 4
+    elif hdr == V2_COLUMNS + V3_EXTRA:
         schema_in_use = 3
+        warnings.append(("header", "-", "Dataset uses schema v3; manner/items checks "
+                         "(MannerMissing, MEReferral, AutopsyMissing, TobaccoMissing, PregnancyMissing, ...) "
+                         "are skipped. Add the v4 columns for the next audit."))
     elif hdr == V2_COLUMNS:
         schema_in_use = 2
-        warnings.append(("header", "-", "Dataset uses legacy schema v2; per-line MCCD structure checks "
-                         "(LineGap, IntervalOrder, DuplicateLine, DueToOnLine, ...) are skipped. "
-                         "Add the v3 columns (cod_line_a..d, cod_part_ii, interval_a..d) for the next audit."))
+        warnings.append(("header", "-", "Dataset uses legacy schema v2; MCCD structure, manner and items checks "
+                         "are skipped. Add the v3 + v4 columns for the next audit."))
     else:
         missing = [c for c in V2_COLUMNS if c not in hdr]
         extra = [c for c in hdr if c not in COLUMNS]
-        errors.append(("header", "-", f"Header does not match v2 or v3 data dictionary. Missing: {missing or 'none'}; "
+        errors.append(("header", "-", f"Header does not match v2, v3 or v4 data dictionary. Missing: {missing or 'none'}; "
                        f"unexpected: {extra or 'none'}"))
         if missing:
             report(errors, warnings, len(rows) - 1, a.report); sys.exit(1)
@@ -643,10 +824,16 @@ def main():
         # allowed to be blank — a 2-line MCCD fills only a and b. Treat empty
         # as "line not used" rather than a missing-data error. cod_line_a must
         # hold something.
-        V3_OPTIONAL_BLANK = set(V3_EXTRA) - {"cod_line_a", "interval_a"} if schema_in_use >= 3 else set()
+        V3_OPT = set(V3_EXTRA) - {"cod_line_a", "interval_a"} if schema_in_use >= 3 else set()
+        # v4 Item 31-44 cells: blank allowed (the checks themselves flag it as
+        # the relevant code, e.g. MannerMissing / AutopsyMissing); this keeps
+        # the blank-cell error out of the report when a v4 row has not yet
+        # captured the checkbox values.
+        V4_OPT = set(V4_EXTRA) if schema_in_use >= 4 else set()
+        OPTIONAL_BLANK = V3_OPT | V4_OPT
         for col, v in d.items():
             if v.strip() == "":
-                if col in V3_OPTIONAL_BLANK:
+                if col in OPTIONAL_BLANK:
                     continue
                 E(col, "blank cell; use NR (not recorded), NA or None as the dictionary says")
             elif v != v.strip():
@@ -731,13 +918,26 @@ def main():
         mccd_hits += check_mccd_text("I(a) immediate", d["cod_immediate"], is_underlying=False)
         mccd_hits += check_mccd_text("underlying cause", d["cod_underlying"], is_underlying=True)
         # Structure checks fire only on v3 rows with per-line data.
+        lowest_line_text = ""
         if schema_in_use >= 3:
             lines = {k: d.get(f"cod_line_{k}", "") for k in ("a", "b", "c", "d")}
             ivs = {k: d.get(f"interval_{k}", "") for k in ("a", "b", "c", "d")}
-            # Only run if at least one per-line cell is filled; else the row
-            # is using v2 free-text columns and structure checks would be noise.
             if any(v and v.strip() and v.strip().upper() not in ("NA", "NR", "NONE") for v in lines.values()):
                 mccd_hits += check_mccd_structure(lines, ivs, d.get("cod_part_ii", ""))
+                used = [k for k in ("a", "b", "c", "d")
+                        if lines[k] and lines[k].strip() and lines[k].strip().upper() not in ("NA", "NR", "NONE")]
+                if used:
+                    lowest_line_text = lines[used[-1]]
+        # v4 manner + items checks. all_text is every MCCD free-text field joined.
+        if schema_in_use >= 4:
+            all_text = " ".join([
+                d.get("cod_immediate", ""), d.get("cod_underlying", ""),
+                d.get("cod_line_a", ""), d.get("cod_line_b", ""),
+                d.get("cod_line_c", ""), d.get("cod_line_d", ""),
+                d.get("cod_part_ii", ""),
+            ])
+            mccd_hits += check_mccd_manner(d, all_text, lowest_line_text)
+            mccd_hits += check_mccd_items(d, all_text)
         for code, msg in mccd_hits:
             if code == "ModeOfDying":
                 E("cod_immediate" if "I(a)" in msg else "cod_underlying", msg)
