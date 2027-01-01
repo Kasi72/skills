@@ -1,6 +1,6 @@
 # Data dictionary for the deaths dataset (one row per case)
 
-**Schema version 3 (Jan 2027).** 76 columns. v3 adds 9 per-line MCCD columns so the validator can run the structural checks ported from CauseChainLens (MIT, NCHS HB2023): `cod_line_a`, `cod_line_b`, `cod_line_c`, `cod_line_d`, `cod_part_ii`, and the matching `interval_a`, `interval_b`, `interval_c`, `interval_d`. v2 rows stay valid — the validator accepts either schema and only fires structure checks when per-line data is present. v2 (Dec 2026) split `referral_delay_h`, `mlc` and `ventilated` and added `drug_resistance_icd`. Write one row per audited case into `deaths_dataset.csv` using exactly these column names, in this order (the header is in `assets/dataset-template.csv`). `scripts/analyze_deaths.py` reads v2 core columns; `scripts/validate_dataset.py` reads v3.
+**Schema version 4 (Jan 2027).** 86 columns. v4 adds 10 MCCD Item 31–44 columns so the validator can run the manner and items checks ported from CauseChainLens (MIT, NCHS HB2023): `manner_of_death`, `me_contacted`, `injury_date`, `injury_place`, `injury_at_work`, `injury_description`, `transport_role`, `autopsy_findings_used`, `tobacco_contributed`, `pregnancy_status`. v2 (67 cols) and v3 (76 cols) rows stay valid — the validator accepts any of the three schemas and only fires the checks the row's columns support. v3 (Jan 2027) added 9 per-line MCCD columns for structure checks (`cod_line_a..d`, `cod_part_ii`, `interval_a..d`). v2 (Dec 2026) split `referral_delay_h`, `mlc` and `ventilated` and added `drug_resistance_icd`. Write one row per audited case into `deaths_dataset.csv` using exactly these column names, in this order (the header is in `assets/dataset-template.csv`). `scripts/analyze_deaths.py` reads v2 core columns; `scripts/validate_dataset.py` reads v4.
 
 ## Coding rules
 
@@ -94,6 +94,16 @@
 | 74 | interval_b | interval / NA | Onset-to-death interval for I(b). NA when the line is NA |
 | 75 | interval_c | interval / NA | Onset-to-death interval for I(c). NA when the line is NA |
 | 76 | interval_d | interval / NA | Onset-to-death interval for I(d). NA when the line is NA |
+| 77 | manner_of_death | Natural / Accident / Suicide / Homicide / Pending / Undetermined / NR | MCCD Item 37. `Pending` or `Undetermined` means the case needs re-certification once autopsy or inquest findings are final; the validator flags these so they are followed up |
+| 78 | me_contacted | Y / N / NA / NR | MCCD Item 31. India adaptation: Y means the inquest authority / police surgeon / MLC registry was informed (CrPC 174 or BNSS 2023 section 194). Mandatory Y for Accident, Suicide, Homicide; the validator errors if manner is unnatural and this is N |
+| 79 | injury_date | YYYY-MM-DD / NA | MCCD Items 38-39. NA for natural deaths |
+| 80 | injury_place | text / NA | MCCD Item 40 (place of injury: home, road, workplace, farm, public building, etc.). NA for natural deaths |
+| 81 | injury_at_work | Y / N / NA / NR | MCCD Item 41. NA for children < 14 years and for natural deaths |
+| 82 | injury_description | text / NA | MCCD Item 43 (how the injury occurred, in narrative form: `motorcycle rider hit by goods vehicle at intersection, not wearing helmet`). NA for natural deaths. The validator reads this field together with the cause text to flag TransportRole when transportation wording appears and Item 44 is blank |
+| 83 | transport_role | Driver / Passenger / Pedestrian / Cyclist / Motorcyclist / Other / NA / NR | MCCD Item 44. NA for non-transport deaths |
+| 84 | autopsy_findings_used | Y / N / NA / NR | MCCD Item 34 (were autopsy findings used to complete the cause of death). NA when autopsy_done = N |
+| 85 | tobacco_contributed | Y / N / Probably / Unknown / NA / NR | MCCD Item 35 (did tobacco use contribute to death). The validator flags TobaccoConsider when the chain names lung cancer, emphysema, COPD, head-and-neck cancer, etc. and this is N or blank |
+| 86 | pregnancy_status | NotPregnant / PregnantAtDeath / Within42d / Within1y / Unknown / NA / NR | MCCD Item 36 (for female decedents; NA for males). NCHS uses this item to classify maternal deaths in decedents aged 10-44. The validator flags PregnancyMissing when the field is blank for a female decedent, PregnancyMale when answered for a male, PregnancyAgeVerify when a recent pregnancy is claimed for someone outside the reproductive age band, and PregnancyCause when a recent pregnancy is noted but the cause chain mentions no obstetric wording |
 
 ## Derived by the script (do not enter)
 

@@ -293,6 +293,27 @@ MCCD error codes extend the four classical major + four minor types with the str
 | `MLCNotRegistered` | MLC indicated by wording / manner but not registered | `mlc_indicated=Y`, `mlc_registered=N` | CrPC / BNSS 2023 |
 | `MaternalOmitted` | Woman aged 15–49 without pregnancy status | — | HB2023 Item 36 |
 
+**Manner and Item 31–44 errors** (HB2023 Items 31–44 p. 43–47; fire on schema v4 rows)
+
+| Code | Error | Example | Severity |
+| --- | --- | --- | --- |
+| `MEReferral` | Chain names a condition that may be a late effect of injury, but the inquest authority was not contacted | I(b) Fall; `me_contacted=N` | Minor |
+| `MEReferralCheck` | Chain names a condition occasionally linked to injury (sepsis, PE, SAH) | I(a) Sepsis; check history | Minor |
+| `MENotContacted` | Manner unnatural but `me_contacted=N` (mandatory CrPC 174 / BNSS 2023 §194) | Suicide + `me_contacted=N` | Major |
+| `MEItemMissing` | Item 31 blank | — | Minor |
+| `InjuryItems` | Manner unnatural or chain names injury but Items 40/41/43 blank | `manner=Accident`, no injury place/description | Minor |
+| `InjuryLowestLine` | Manner unnatural but the lowest Part I line does not describe an injury | I(c) Cardiac arrest; manner=Accident | Minor |
+| `TransportRole` | Chain names a vehicle / collision but Item 44 blank | I(c) Motorcycle collision; `transport_role=NR` | Minor |
+| `MannerPending`, `MannerUndetermined` | Manner not finalised — case needs re-certification | `manner=Pending` | Minor |
+| `AutopsyMissing` | Item 33 blank | — | Minor |
+| `AutopsyFindings` | Item 33 and Item 34 inconsistent | `autopsy_done=Y`, `autopsy_findings_used=NA` | Minor |
+| `TobaccoMissing` | Item 35 blank | — | Minor |
+| `TobaccoConsider` | Chain names a tobacco-linked condition but Item 35 = N or blank | I(b) COPD; `tobacco_contributed=N` | Minor |
+| `PregnancyMissing` | Item 36 blank for female decedent (NCHS uses it for maternal-death coding in ages 10–44) | — | Minor |
+| `PregnancyMale` | Item 36 answered for male decedent | — | Minor |
+| `PregnancyAgeVerify` | Recent pregnancy claimed for decedent outside 10–44 | 62y female, `pregnancy_status=Within1y` | Minor |
+| `PregnancyCause` | Recent pregnancy noted but no obstetric term in chain | `pregnancy_status=PregnantAtDeath`, I(a) Pneumonia | Minor |
+
 ### 8.3 Autopsy concordance (Goldman)
 - Class I: major missed diagnosis; treatment would likely have changed outcome.
 - Class II: major missed diagnosis; outcome unchanged.
