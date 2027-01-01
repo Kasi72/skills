@@ -1,0 +1,89 @@
+abbr,expansions,is_word
+# Abbreviations the NCHS handbook (HB2023 p. 7, p. 12) tells certifiers NOT to use
+# on the MCCD, with the expansion to write instead. Loaded by
+# scripts/validate_dataset.py; flagged in cod_immediate / cod_underlying cells.
+# Adapted from CauseChainLens (MIT, (c) 2026 Dr Nilesh Panchal); the underlying
+# list is public-domain NCHS content. is_word=1 marks entries that are also
+# ordinary English words; the validator does not flag those when the cell is
+# entirely capitalised (e.g. a drug brand name). Kept in plain alphabetical
+# order for easy cross-reference with the NCHS handbook.
+AAA,abdominal aortic aneurysm,0
+AF,atrial fibrillation,0
+AFib,atrial fibrillation,0
+AIDS,acquired immunodeficiency syndrome,1
+AKI,acute kidney injury,0
+ALS,amyotrophic lateral sclerosis,0
+AMI,acute myocardial infarction,0
+AML,acute myeloid leukaemia,0
+ARDS,acute respiratory distress syndrome,0
+ARF,"acute renal failure OR acute respiratory failure (specify)",0
+ASCVD,atherosclerotic cardiovascular disease,0
+ASHD,atherosclerotic heart disease,0
+CA,"cancer (name the primary site) / cardiac arrest / calcium — specify",0
+CAD,coronary artery disease,0
+CHF,congestive heart failure,0
+CKD,chronic kidney disease,0
+CLL,chronic lymphocytic leukaemia,0
+CML,chronic myeloid leukaemia,0
+CO,carbon monoxide,0
+COPD,chronic obstructive pulmonary disease,0
+CVA,cerebrovascular accident (specify haemorrhage or infarction),0
+DIC,disseminated intravascular coagulopathy,0
+DKA,diabetic ketoacidosis,0
+DM,diabetes mellitus (state the type),0
+DVT,deep vein thrombosis,0
+ESLD,end-stage liver disease,0
+ESRD,end-stage renal disease,0
+ETOH,alcohol (ethanol),0
+EtOH,alcohol (ethanol),0
+GI,gastrointestinal,0
+GIB,gastrointestinal haemorrhage,0
+GSW,gunshot wound,0
+HCC,hepatocellular carcinoma,0
+HCVD,hypertensive cardiovascular disease,0
+HIV,human immunodeficiency virus,0
+HTN,hypertension,0
+ICH,"intracerebral haemorrhage OR intracranial haemorrhage (specify)",0
+IDDM,type 1 diabetes mellitus,0
+MI,myocardial infarction,0
+MODS,multiple organ dysfunction syndrome (name the systems),0
+MOF,multiple organ failure (name the systems),0
+MRSA,methicillin-resistant Staphylococcus aureus,0
+MS,"multiple sclerosis OR mitral stenosis (specify)",0
+MVA,motor vehicle accident (describe the collision),0
+MVC,motor vehicle collision,0
+NASH,nonalcoholic steatohepatitis,0
+NIDDM,type 2 diabetes mellitus,0
+NSCLC,non-small cell lung carcinoma,0
+NSTEMI,non-ST-elevation myocardial infarction,0
+OD,overdose (name each substance),0
+PAD,peripheral arterial disease,1
+PD,Parkinson disease,0
+PE,pulmonary embolism,0
+PEA,pulseless electrical activity (a terminal event — not a cause),0
+PNA,pneumonia,0
+PVD,peripheral vascular disease,0
+SAH,subarachnoid haemorrhage,0
+SBO,small bowel obstruction,0
+SCLC,small cell lung carcinoma,0
+SDH,subdural haematoma,0
+SIDS,sudden infant death syndrome,0
+STEMI,ST-elevation myocardial infarction,0
+T2DM,type 2 diabetes mellitus,0
+TBI,traumatic brain injury,0
+TIA,transient ischaemic attack,0
+UTI,urinary tract infection,0
+VF,ventricular fibrillation (a terminal event — not a cause),0
+VFib,ventricular fibrillation (a terminal event — not a cause),0
+VRE,vancomycin-resistant Enterococcus,0
+VT,ventricular tachycardia,0
+# Indian-context additions (not from NCHS):
+PPH,postpartum haemorrhage (specify atonic / traumatic / retained placenta),0
+OP,organophosphate poisoning (name the compound if known),0
+MDR-TB,multidrug-resistant tuberculosis (add U84.3 rifampicin resistance code),0
+XDR-TB,extensively drug-resistant tuberculosis (add U84.7 code),0
+RHD,rheumatic heart disease (specify valve),0
+ICMP,ischaemic cardiomyopathy,0
+DCM,dilated cardiomyopathy,0
+HFrEF,heart failure with reduced ejection fraction,0
+HFpEF,heart failure with preserved ejection fraction,0

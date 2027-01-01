@@ -10,6 +10,7 @@ Run it after every Step 11 and always before analyze_deaths.py.
 """
 import argparse
 import csv
+import os
 import re
 import sys
 from datetime import datetime
@@ -80,15 +81,42 @@ ENUM = {
 MULTI = {
     "comorbidities": {"DM", "HTN", "CAD", "CKD", "CLD", "COPD", "Asthma", "TB", "HIV", "Malignancy",
                       "Stroke", "MentalIllness", "SubstanceUse", "Pregnancy", "Other", "None", "NR"},
-    "mccd_error_types": {"ModeOfDying", "WrongSequence", "IllDefined", "MultiplePerLine",
-                         "MannerConflict", "Abbreviation", "NoInterval", "Illegible",
-                         "MaternalOmitted", "None"},
+    # MCCD error types: the v1 set (ModeOfDying, WrongSequence, ...) plus the
+    # structural / specificity codes adapted from CauseChainLens (MIT, NCHS
+    # HB2023), covering the errors the committee's MCCD reviewer actually
+    # catches. See references/framework.md §8.2 for the full table.
+    "mccd_error_types": {
+        # v1 major
+        "ModeOfDying", "WrongSequence", "IllDefined", "MultiplePerLine", "MannerConflict",
+        # v1 minor
+        "Abbreviation", "NoInterval", "Illegible", "MaternalOmitted",
+        # v2 structural additions (from CCL)
+        "LineAEmpty", "LineGap", "DueToOnLine", "IntervalDash", "IntervalOrder",
+        "DuplicateLine", "PartIIDuplicatesPartI", "ICDCodeAsCause", "Parenthetical",
+        # v2 specificity additions (from CCL)
+        "OldAge", "NonspecificUnderlying", "OrganFailureNoCause",
+        "NeoplasmNoSite", "StrokeNoType", "DementiaNoType", "DiabetesNoType",
+        "InfectionNoOrganism", "DrugNotNamed", "CareComplication",
+        # v2 manner / external (from CCL)
+        "MannerMissing", "ExternalNatural", "MLCNotRegistered",
+        "None",
+    },
     "category_codes": {"BD", "ED-24", "D-48", "LATE", "ICU", "POST-OP", "ANAES", "MAT", "NEO", "CH",
                        "MLC", "UNEXP", "EOL", "LAMA", "PSY", "HAI", "TRF"},
     "domain_fail": set("ABCDEFGHIJKLMNOPQ") | {"None"},
 }
-MAJOR_TYPES = {"ModeOfDying", "WrongSequence", "IllDefined", "MultiplePerLine", "MannerConflict"}
-MINOR_TYPES = {"Abbreviation", "NoInterval", "Illegible", "MaternalOmitted"}
+MAJOR_TYPES = {
+    "ModeOfDying", "WrongSequence", "IllDefined", "MultiplePerLine", "MannerConflict",
+    "LineAEmpty", "OldAge", "MannerMissing", "ExternalNatural", "ICDCodeAsCause",
+}
+MINOR_TYPES = {
+    "Abbreviation", "NoInterval", "Illegible", "MaternalOmitted",
+    "LineGap", "DueToOnLine", "IntervalDash", "IntervalOrder", "DuplicateLine",
+    "PartIIDuplicatesPartI", "Parenthetical",
+    "NonspecificUnderlying", "OrganFailureNoCause", "NeoplasmNoSite",
+    "StrokeNoType", "DementiaNoType", "DiabetesNoType", "InfectionNoOrganism",
+    "DrugNotNamed", "CareComplication", "MLCNotRegistered",
+}
 CONTRIB_LEVELS = {"Patient", "Prehospital", "Clinician", "Team", "Task", "Environment", "Organisation"}
 # (column, min, max, allow NA)
 NUMERIC = [
@@ -109,7 +137,297 @@ NUMERIC = [
 ICD = re.compile(r"^[A-Z][0-9]{2}(\.[0-9A-Z]{1,2})?$")
 ICD_DIGIT_TYPO = re.compile(r"^[0-9]{2,3}(\.[0-9A-Z]{1,2})?$")
 SUSPECT_UNDERLYING = re.compile(r"^(R|I46|I49\.9|J96|R09|R57|R99)", re.I)
-MODE_WORDS = re.compile(r"cardio\s*-?\s*respiratory arrest|cardiac arrest|respiratory failure|cardio pulmonary arrest", re.I)
+
+# ---------------------------------------------------------------------------
+# MCCD text-field checks. Adapted from CauseChainLens (MIT, (c) 2026 Dr Nilesh
+# Panchal; derived from CDC/NCHS HB2023 public-domain content); see
+# references/mccd-term-lists.md. The term lists back the error codes in
+# references/framework.md §8.2 that fire against cod_immediate and cod_underlying
+# free-text.
+# ---------------------------------------------------------------------------
+
+# Terminal events. Standing alone on I(a) is usually tolerated, but standing as
+# the underlying cause (lowest populated line) is an error (NCHS HB2023 p. 12).
+MECHANISM_WORDS = re.compile(
+    r"\b(cardiac arrest|cardiopulmonary arrest|cardio-?respiratory arrest|respiratory arrest|"
+    r"pulmonary arrest|ventricular fibrillation|sudden death)\b", re.I,
+)
+
+OLD_AGE_WORDS = re.compile(r"\b(senescence|old age|infirmity|advanced age)\b", re.I)
+
+ORGAN_FAILURE_WORDS = re.compile(
+    r"\b(congestive heart failure|cardiac failure|heart failure|"
+    r"hepatic failure|liver failure|renal failure|kidney failure|respiratory failure)\b", re.I,
+)
+
+# The long NONSPECIFIC list (NCHS HB2023 Common Problems p. 32, ~95 entries).
+# Presence on the UNDERLYING line is flagged; on I(a) it is fine.
+NONSPECIFIC_WORDS = re.compile(
+    r"\b(abdominal haemorrhage|abscess|acute myocardial infarction|acute respiratory distress syndrome|"
+    r"a?rds|adhesions|altered mental status|anaemia|anemia|anoxia|anoxic encephalopathy|arrhythmia|"
+    r"ascites|aspiration|atrial fibrillation|bacteraemia|bacteremia|bedridden|biliary obstruction|"
+    r"bowel obstruction|brain injury|brain ?stem herniation|carcinogenesis|carcinomatosis|"
+    r"cardiac dysrhythmia|cardiomyopathy|cellulitis|cerebellar tonsillar herniation|"
+    r"cerebral oedema|cerebral edema|cerebrovascular accident|chronic bedridden|cirrhosis|"
+    r"coagulopathy|compression fracture|convulsions|decubitus ulcer|dehydration|dementia|"
+    r"diarrhoea|diarrhea|disseminated intravascular coagulopathy|disseminated intravascular coagulation|"
+    r"dic|dysrhythmia|end-stage liver disease|end-stage renal disease|epidural haematoma|"
+    r"epidural hematoma|exsanguination|failure to thrive|fracture|gangrene|"
+    r"gastrointestinal haemorrhage|gastrointestinal bleed|haemothorax|hemothorax|hepatitis|"
+    r"hepatorenal syndrome|hyperglycaemia|hyperglycemia|hyperkalaemia|hyperkalemia|"
+    r"hyponatraemia|hyponatremia|hypotension|hypovolaemic shock|hypovolemic shock|"
+    r"immunosuppression|increased intracranial pressure|intracranial haemorrhage|"
+    r"intracranial hemorrhage|malnutrition|metabolic encephalopathy|multiorgan failure|"
+    r"multi-?organ failure|multisystem organ failure|multiple organ dysfunction syndrome|mods?|"
+    r"myocardial infarction|necrotizing soft[- ]tissue infection|head injury|"
+    r"pancytopenia|paralysis|perforated gallbladder|peritonitis|pleural effusion|pneumonia|"
+    r"pulmonary oedema|pulmonary edema|pulmonary embolism|pulmonary insufficiency|"
+    r"seizures?|sepsis|septic shock|shock|starvation|subarachnoid haemorrhage|"
+    r"subarachnoid hemorrhage|subdural haematoma|subdural hematoma|thrombocytopenia|"
+    r"uncal herniation|urinary tract infection|ventricular tachycardia|volume depletion)\b",
+    re.I,
+)
+
+# Specificity regexes (NCHS HB2023 p. 11).
+NEOPLASM_WORDS = re.compile(
+    r"\b(cancer|carcinoma|adenocarcinoma|malignancy|malignant neoplasm|neoplasm|"
+    r"tumou?r(?! lysis)|sarcoma|lymphoma|leukaemia|leukemia|myeloma|"
+    r"metastatic disease|metastases)\b", re.I,
+)
+NEOPLASM_SITE_WORDS = re.compile(
+    r"\b(of (the )?[a-z]+|lung|bronch\w*|breast|colon\w*|rect\w*|colorectal|sigmoid|cecum|caecum|"
+    r"prostat\w*|pancrea\w*|ovar\w*|liver|hepatocellular|stomach|gastric|esophag\w*|oesophag\w*|"
+    r"bladder|urothelial|kidney|renal|brain|glioblastoma|glioma|astrocytoma|skin|melanoma|"
+    r"cervi\w*|uter\w*|endometri\w*|thyroid|bone|osteosarcoma|laryn\w*|tongue|oral|pharyn\w*|"
+    r"oropharyn\w*|nasopharyn\w*|head and neck|bile duct|cholangiocarcinoma|gallbladder|"
+    r"testi\w*|mesothelioma|pleura\w*|thym\w*|adrenal|intestin\w*|duoden\w*|appendi\w*|"
+    r"anal|anus|vulv\w*|penile|sinus|salivary|parotid|primary (site )?unknown|unknown primary)\b",
+    re.I,
+)
+HEME_TYPE_WORDS = re.compile(
+    r"\b(acute|chronic|myeloid|myelogenous|lymphocytic|lymphoblastic|promyelocytic|hodgkin|"
+    r"non-hodgkin|b-cell|t-cell|follicular|mantle|burkitt|diffuse large|marginal|multiple|"
+    r"plasma cell|hairy cell)\b", re.I,
+)
+STROKE_WORDS = re.compile(r"(?<!heat )(?<!sun )\b(stroke|cerebrovascular accident|cva)\b", re.I)
+STROKE_TYPE_WORDS = re.compile(
+    r"\b(haemorrhag\w*|hemorrhag\w*|infarct\w*|isch[a]?emic|embolic|thrombotic|lacunar|bleed\w*)\b",
+    re.I,
+)
+DEMENTIA_WORDS = re.compile(r"\bdementia\b", re.I)
+DEMENTIA_TYPE_WORDS = re.compile(
+    r"\b(alzheimer\w*|vascular|lewy|frontotemporal|parkinson\w*|huntington\w*|mixed|"
+    r"alcohol\w*|multi-infarct|creutzfeldt|human immunodeficiency virus|semantic)\b", re.I,
+)
+DIABETES_WORDS = re.compile(r"\bdiabet(es|ic)\b(?! insipidus)", re.I)
+DIABETES_TYPE_WORDS = re.compile(
+    r"\b(type ?(1|2|i|ii|one|two)|gestational|monogenic|neonatal|maturity[- ]onset|secondary|"
+    r"insulin[- ]dependent|non[- ]?insulin[- ]dependent|cystic fibrosis|steroid[- ]induced|"
+    r"drug[- ]induced|pancreatogenic|t1dm|t2dm|iddm|niddm)\b", re.I,
+)
+INFECTION_WORDS = re.compile(
+    r"\b(pneumonia|sepsis|septic shock|septicaemia|septicemia|bacteraemia|bacteremia|"
+    r"urinary tract infection|cellulitis|abscess|meningitis|endocarditis|osteomyelitis|"
+    r"peritonitis|empyema|encephalitis|pyelonephritis|cholangitis)\b(?! of)", re.I,
+)
+ORGANISM_WORDS = re.compile(
+    r"\b(staphylococc\w*|streptococc\w*|pneumococc\w*|enterococc\w*|escherichia|e\.? ?coli|"
+    r"klebsiella|pseudomonas|acinetobacter|proteus|enterobacter\w*|serratia|clostridi\w*|"
+    r"clostridioides|haemophilus|legionella|neisseria|listeria|salmonella|mycobacter\w*|"
+    r"tubercul\w*|candida|aspergill\w*|pneumocystis|cryptococc\w*|influenza|covid-?19|"
+    r"sars-?cov-?2|coronavirus|respiratory syncytial|cytomegalovirus|herpes|varicella|measles|"
+    r"virus|viral|bacterial|fungal|organism|culture[- ]negative|methicillin|vancomycin|aureus|"
+    r"vibrio|shigella|rotavirus|hepatitis [abce]|cholera|typhoid|malaria|dengue|leptospir\w*|"
+    r"rickettsi\w*|plasmodium)\b", re.I,
+)
+BROAD_DRUG_WORDS = re.compile(
+    r"\b(drugs?|medicines?|medications?|multidrug|multi-drug|multiple drugs?|mixed drugs?|"
+    r"polysubstance|poly-substance|polypharmacy)\b", re.I,
+)
+CARE_COMPLICATION_WORDS = re.compile(
+    r"\b(complication of surgery|surgical complication|post-?operative|iatrogenic|"
+    r"adverse (drug )?reaction|adverse effect)\b", re.I,
+)
+EXTERNAL_CAUSE_WORDS = re.compile(
+    r"\b(injur\w*|trauma\w*|gunshot|firearm|stab wound|stabbing|fall(?:ing|en|s)?|fell|"
+    r"drown\w*|hanging|strangulation|ligature|suffocation|smother\w*|overdose|poisoning|"
+    r"motor vehicle|car crash|collision|struck by|hit by|run over|electrocution|"
+    r"carbon monoxide|smoke inhalation|assault|beaten|self-inflicted|suicide|homicide|"
+    r"snake ?bite|envenomation|organophosphate|pesticide|insecticide)\b", re.I,
+)
+
+# Intervals typed on the MCCD ("2 days", "hours", "about 3 years", "Unknown").
+# parse_interval_minutes returns (min, max) in minutes or None when unreadable;
+# the engine uses the range to check that Part I intervals descend from the
+# underlying line up to I(a). Adapted from CCL src/lib/engine/interval.ts.
+_INTERVAL_UNITS = [
+    (re.compile(r"^(sec|secs|second|seconds)$"), 1/60, 1),
+    (re.compile(r"^(min|mins|minute|minutes)$"), 1, 60),
+    (re.compile(r"^(h|hr|hrs|hour|hours)$"), 60, 1440),
+    (re.compile(r"^(d|day|days)$"), 1440, 10080),
+    (re.compile(r"^(wk|wks|week|weeks)$"), 10080, 43200),
+    (re.compile(r"^(mo|mos|month|months)$"), 43200, 525600),
+    (re.compile(r"^(y|yr|yrs|year|years)$"), 525600, float("inf")),
+]
+_WORD_NUMBERS = {"a": 1, "an": 1, "one": 1, "two": 2, "three": 3, "four": 4, "five": 5,
+                 "six": 6, "seven": 7, "eight": 8, "nine": 9, "ten": 10, "eleven": 11,
+                 "twelve": 12, "several": 3, "few": 2}
+
+
+def parse_interval_minutes(raw):
+    """Return (min_minutes, max_minutes) or None if unreadable.
+
+    Reads intervals like "2 days", "about 3 years", "hours", "< 1 hour", "Unknown".
+    Unknown intervals return (0, inf) so they never contradict an ordering check.
+    """
+    if not raw or not raw.strip():
+        return None
+    text = raw.lower()
+    text = re.sub(r"[–—]", "-", text)
+    text = re.sub(r"\b(approximately|approx\.?|about|around|roughly|estimated|est\.?|~)\s*", "", text)
+    text = re.sub(r"[~,]", " ", text).strip()
+    if not text:
+        return None
+    if re.match(r"^(unknown|unk\.?|undetermined|not known|nr|na)$", text):
+        return (0.0, float("inf"))
+    less = bool(re.match(r"^(less than|under|<)\s*", text))
+    more = bool(re.match(r"^(more than|over|greater than|>|at least)\s*", text)) or text.endswith("+")
+    cleaned = re.sub(r"^(less than|under|<|more than|over|greater than|>|at least)\s*", "", text)
+    cleaned = cleaned.rstrip("+")
+    cleaned = re.sub(r"(\d)([a-z])", r"\1 \2", cleaned)
+    cleaned = re.sub(r"(\d)\s*-\s*(\d)", r"\1 to \2", cleaned)
+    words = [w for w in cleaned.split() if w and w != "of"]
+    if not words:
+        return None
+    # Bare unit ("hours", "days").
+    if len(words) == 1:
+        for rx, lo, hi in _INTERVAL_UNITS:
+            if rx.match(words[0]):
+                return (lo, hi)
+        return None
+    unit_word = words[-1]
+    unit = next(((lo, hi) for rx, lo, hi in _INTERVAL_UNITS if rx.match(unit_word)), None)
+    if not unit:
+        return None
+    lo_unit, hi_unit = unit
+    nums = [w for w in words[:-1] if w not in ("to", "a")]
+    values = []
+    for w in nums:
+        if re.match(r"^\d+(\.\d+)?$", w):
+            values.append(float(w))
+        elif w in _WORD_NUMBERS:
+            values.append(float(_WORD_NUMBERS[w]))
+        else:
+            return None
+    if not values:
+        return (lo_unit, hi_unit)
+    lo = min(values) * lo_unit
+    hi = max(values) * lo_unit
+    if less:
+        return (0.0, hi)
+    if more:
+        return (lo, float("inf"))
+    return (lo, hi)
+
+
+def interval_starts_later(lower, upper):
+    """True iff lower line's interval is CERTAINLY shorter than upper's.
+    lower/upper are (min, max) tuples or None. None means unreadable -> no flag."""
+    if not lower or not upper:
+        return False
+    return lower[1] < upper[0]
+
+
+# Abbreviations loaded from assets/mccd-banned-abbreviations.csv on first use.
+_ABBREVIATIONS_CACHE = None
+
+
+def load_abbreviations():
+    global _ABBREVIATIONS_CACHE
+    if _ABBREVIATIONS_CACHE is not None:
+        return _ABBREVIATIONS_CACHE
+    path = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..",
+                        "assets", "mccd-banned-abbreviations.csv")
+    out = {}
+    try:
+        with open(path, encoding="utf-8") as f:
+            for line in f:
+                line = line.strip()
+                if not line or line.startswith("#") or line.startswith("abbr,"):
+                    continue
+                parts = next(csv.reader([line]))
+                if len(parts) < 2:
+                    continue
+                abbr, expansion = parts[0].strip(), parts[1].strip()
+                is_word = len(parts) >= 3 and parts[2].strip() == "1"
+                out[abbr] = (expansion, is_word)
+    except OSError:
+        pass
+    _ABBREVIATIONS_CACHE = out
+    return out
+
+
+def find_abbreviations(text):
+    """Return [(abbr, expansion)] found in `text`. Case-sensitive: `AMI` flags,
+    `ami` does not. `is_word` abbreviations (AIDS, PAD) flag only when text is
+    not all caps (so ALL-CAPS brand names are fine)."""
+    if not text or text in ("None", "NR", "NA"):
+        return []
+    abbrs = load_abbreviations()
+    hits = []
+    all_caps = text.upper() == text and any(c.isalpha() for c in text)
+    for token in re.findall(r"\b[A-Za-z][A-Za-z0-9-]*\b", text):
+        entry = abbrs.get(token)
+        if not entry:
+            continue
+        expansion, is_word = entry
+        if is_word and all_caps:
+            continue
+        hits.append((token, expansion))
+    return hits
+
+
+def check_mccd_text(field_label, text, is_underlying=False):
+    """Return [(error_code, message)] for the MCCD free-text field.
+
+    field_label is "I(a)", "I(b)", "underlying" etc. (used in messages).
+    is_underlying=True applies the stricter "terminal event / organ failure /
+    non-specific / old age must not stand as the underlying cause" rules.
+    """
+    out = []
+    if not text or text.strip() in ("", "NR", "NA", "None"):
+        return out
+    t = text.strip()
+    for abbr, exp in find_abbreviations(t):
+        out.append(("Abbreviation", f"{field_label}: '{abbr}' is an abbreviation — write '{exp}' instead"))
+    if OLD_AGE_WORDS.search(t):
+        out.append(("OldAge", f"{field_label}: 'old age' / 'senescence' is not a cause (age is recorded elsewhere)"))
+    if is_underlying:
+        if MECHANISM_WORDS.search(t):
+            out.append(("ModeOfDying", f"{field_label}: terminal event ('{t}') cannot be the underlying cause"))
+        if ORGAN_FAILURE_WORDS.search(t):
+            out.append(("OrganFailureNoCause", f"{field_label}: organ-system failure as underlying cause — state the disease that caused the failure"))
+        if NONSPECIFIC_WORDS.search(t):
+            out.append(("NonspecificUnderlying", f"{field_label}: '{t}' is a process that needs an etiology below it, not the underlying cause"))
+    # Specificity checks (apply to every line)
+    if NEOPLASM_WORDS.search(t):
+        if not (NEOPLASM_SITE_WORDS.search(t) or HEME_TYPE_WORDS.search(t)):
+            out.append(("NeoplasmNoSite", f"{field_label}: '{t}' names a cancer without primary site or cell type"))
+    if STROKE_WORDS.search(t) and not STROKE_TYPE_WORDS.search(t):
+        out.append(("StrokeNoType", f"{field_label}: stroke without type (ischaemic / haemorrhagic)"))
+    if DEMENTIA_WORDS.search(t) and not DEMENTIA_TYPE_WORDS.search(t):
+        out.append(("DementiaNoType", f"{field_label}: dementia without type (Alzheimer / vascular / Lewy / FTD / mixed)"))
+    if DIABETES_WORDS.search(t) and not DIABETES_TYPE_WORDS.search(t):
+        out.append(("DiabetesNoType", f"{field_label}: diabetes without type (type 1 / type 2 / gestational / secondary)"))
+    if INFECTION_WORDS.search(t) and not ORGANISM_WORDS.search(t):
+        out.append(("InfectionNoOrganism", f"{field_label}: infection without organism — name it or mark 'culture-negative'"))
+    if BROAD_DRUG_WORDS.search(t):
+        out.append(("DrugNotNamed", f"{field_label}: broad drug term — name each substance"))
+    if CARE_COMPLICATION_WORDS.search(t):
+        out.append(("CareComplication", f"{field_label}: complication of care — state the underlying disease being treated plus the complication"))
+    if EXTERNAL_CAUSE_WORDS.search(t):
+        out.append(("ExternalCueHint", f"{field_label}: external-cause wording present — confirm cod_external_icd is V01-Y98 and MLC is registered"))
+    return out
 
 
 def parse_dt(v):
@@ -229,8 +547,33 @@ def main():
             E("cod_underlying_icd", "required; drives cause-of-death statistics")
         if SUSPECT_UNDERLYING.match(d["cod_underlying_icd"]):
             W("cod_underlying_icd", f"{d['cod_underlying_icd']} is a symptom/mode-of-dying code; an underlying cause is usually a disease or injury")
-        if MODE_WORDS.search(d["cod_underlying"]) or MODE_WORDS.search(d["cod_immediate"]):
-            E("cod_immediate", "mode of dying entered as a cause; the dataset must use the reviewer-corrected chain")
+        # MCCD free-text checks on the reviewer-corrected chain (adapted from
+        # CauseChainLens, MIT; NCHS HB2023). For each hit we collect the error
+        # code (which matches an entry in mccd_error_types) and the message.
+        # We report every finding as a warning so the committee sees it, except
+        # for the classical "mode of dying as underlying cause" which stays an
+        # error (it is the single most common MCCD failure in Indian audits).
+        mccd_hits = []
+        mccd_hits += check_mccd_text("I(a) immediate", d["cod_immediate"], is_underlying=False)
+        mccd_hits += check_mccd_text("underlying cause", d["cod_underlying"], is_underlying=True)
+        for code, msg in mccd_hits:
+            if code == "ModeOfDying":
+                E("cod_immediate" if "I(a)" in msg else "cod_underlying", msg)
+            elif code == "ExternalCueHint":
+                # Convert to a warning only when cod_external_icd is NA; if it is
+                # already populated with a V/W/X/Y code the hint is redundant.
+                if d["cod_external_icd"] in ("NA", "NR", "None", ""):
+                    W("cod_underlying", msg)
+            else:
+                W("cod_underlying" if "underlying" in msg else "cod_immediate", msg)
+        # Cross-check mccd_error_types against what the text actually shows: if a
+        # code fires in text but is not listed, warn. This is how the monthly
+        # tally stays honest about the mix of MCCD failures.
+        listed = set(d["mccd_error_types"].split(";")) - {"None", ""}
+        found = {c for c, _ in mccd_hits if c != "ExternalCueHint"}
+        missing = found - listed
+        if missing:
+            W("mccd_error_types", f"text checks found {sorted(missing)} but only {sorted(listed) or 'none'} listed — update the error-type list")
         if d["cod_contributory_icd"] not in ("None", ""):
             for c in d["cod_contributory_icd"].split(";"):
                 if not ICD.match(c):
