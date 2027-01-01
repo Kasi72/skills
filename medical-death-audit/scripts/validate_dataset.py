@@ -141,6 +141,7 @@ MULTI = {
         "AutopsyMissing", "AutopsyFindings",
         "TobaccoMissing", "TobaccoConsider",
         "PregnancyMissing", "PregnancyMale", "PregnancyAgeVerify", "PregnancyCause",
+        "Prematurity", "SIDS",
         "None",
     },
     "category_codes": {"BD", "ED-24", "D-48", "LATE", "ICU", "POST-OP", "ANAES", "MAT", "NEO", "CH",
@@ -470,6 +471,11 @@ def check_mccd_text(field_label, text, is_underlying=False):
         out.append(("CareComplication", f"{field_label}: complication of care — state the underlying disease being treated plus the complication"))
     if EXTERNAL_CAUSE_WORDS.search(t):
         out.append(("ExternalCueHint", f"{field_label}: external-cause wording present — confirm cod_external_icd is V01-Y98 and MLC is registered"))
+    # Prematurity / SIDS (neonatal specificity). Age < 1 year.
+    if re.search(r"\bprematur\w*\b|\bpreterm\b", t, re.I):
+        out.append(("Prematurity", f"{field_label}: prematurity must be followed by the condition that caused the preterm delivery (chorioamnionitis, pre-eclampsia, placental abruption, etc.)."))
+    if re.search(r"\b(sudden infant death syndrome|sids)\b", t, re.I):
+        out.append(("SIDS", f"{field_label}: SIDS needs a complete investigation by the inquest authority before certification."))
     return out
 
 
