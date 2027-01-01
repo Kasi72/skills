@@ -7,6 +7,7 @@ Use this table for every "Standard" cell in Part C3 and every "fell below the ex
 - Guidelines are revised. Before a finding depends on a number, confirm it is still current. Where a row says "[verify]", the source or exact figure must be checked before the committee relies on it.
 - Judge against what the standard expected **at the time of care**, not against a later version.
 - A standard is a yardstick, not a verdict: missing it starts the analysis (why was it missed?) and does not by itself make a death avoidable.
+- When citing a standard in a report, add the date the committee last verified the exact passage in parentheses, e.g. `NICE NG232 (verified 2026-10-14)`. If the current revision supersedes it, cite the new revision and re-verify annually. For the NCHS MCCD module in [mccd-term-lists.md](mccd-term-lists.md) the catalogue date is `2026-12-05`; re-verify before the next annual audit cycle.
 
 ## 1. Cross-cutting care processes
 

@@ -250,17 +250,48 @@ Did delirium, substance use, a psychiatric disorder, self-harm, impaired capacit
 
 ### 8.2 Error table
 
-| Error | Example | Class |
-| --- | --- | --- |
-| Mode of dying as cause | Cardiorespiratory arrest, cardiac arrest, respiratory failure alone | Major |
-| Wrong sequence | Underlying cause in I(a) | Major |
-| Ill-defined underlying cause | Sepsis or MODS without source | Major |
-| Multiple causes on one line | "Pneumonia, CKD, DM" in I(a) | Major |
-| Manner/MLC conflict | Poisoning certified natural | Major |
-| Abbreviations | CKD, CVA, AKI | Minor |
-| Missing intervals | — | Minor |
-| Illegible/unsigned/no registration number | — | Minor |
-| Maternal status omitted | Woman 15–49 | Minor |
+MCCD error codes extend the four classical major + four minor types with the structural and specificity checks adapted from CauseChainLens (MIT © 2026 Dr Nilesh Panchal, derived from CDC/NCHS HB2023 public-domain guidance). The validator (`scripts/validate_dataset.py`) emits one code per finding into the `mccd_error_types` column; the term lists and abbreviations that drive the text checks live in [references/mccd-term-lists.md](mccd-term-lists.md) and [assets/mccd-banned-abbreviations.csv](../assets/mccd-banned-abbreviations.csv). Monthly tallies count these codes.
+
+**Major errors** (SJR phase 4/5, often contribute to avoidable-death scoring)
+
+| Code | Error | Example | NCHS reference |
+| --- | --- | --- | --- |
+| `ModeOfDying` | Terminal event as underlying cause | I(a) Cardiac arrest, nothing below | HB2023 p. 12, p. 32 |
+| `WrongSequence` | Underlying cause on I(a) instead of the lowest populated line | I(a) IHD, I(b) Pulmonary oedema | HB2023 p. 12 |
+| `LineAEmpty` | I(a) blank | — | HB2023 p. 12 |
+| `IllDefined` | Ill-defined underlying cause with no etiology | I(a) Sepsis alone; MODS alone | HB2023 p. 32 |
+| `MultiplePerLine` | More than one condition on one line | "Pneumonia, CKD, DM" in I(a) | HB2023 p. 12 |
+| `MannerConflict` | Poisoning, injury or self-harm wording certified as natural | I(b) Organophosphate; Manner = Natural | HB2023 p. 43 |
+| `MannerMissing` | Manner of death not selected on Form 4 | — | HB2023 p. 43 |
+| `ExternalNatural` | External-cause wording in the chain without V01–Y98 code + MLC | I(b) Fall; cod_external_icd = NA | HB2023 p. 43 |
+| `OldAge` | "Old age" / "senescence" / "infirmity" as a cause | I(c) Old age | HB2023 p. 31 |
+| `ICDCodeAsCause` | An ICD-10 code typed where the disease should be written | I(a) I50.1 | HB2023 p. 12 |
+
+**Minor / specificity errors** (SJR phase 3, documentation-quality)
+
+| Code | Error | Example | NCHS reference |
+| --- | --- | --- | --- |
+| `LineGap` | A line skipped inside the sequence | I(a) filled, I(b) blank, I(c) filled | HB2023 p. 12 |
+| `DueToOnLine` | "Due to" written inside one line instead of across two lines | I(a) "MI due to CAD" | HB2023 p. 12 |
+| `NoInterval` | Interval from onset to death left blank | — | HB2023 p. 12 |
+| `IntervalDash` | Dash used in an interval (`2 days – weeks`) | — | HB2023 p. 12 |
+| `IntervalOrder` | Intervals do not fit the sequence: line above longer than line below | I(a) 3 months; I(b) 2 days | HB2023 p. 12 |
+| `DuplicateLine` | Same condition on two Part I lines | I(a) Pneumonia; I(b) Pneumonia | HB2023 p. 12 |
+| `PartIIDuplicatesPartI` | Same condition in Part I and Part II | I(c) CKD + II CKD | HB2023 p. 13 |
+| `Parenthetical` | Parenthetical statement on a cause line (confuses ICD coding) | I(a) "Sepsis (likely urinary)" | HB2023 p. 12 |
+| `OrganFailureNoCause` | Organ-system failure as underlying cause without etiology below | Underlying: Respiratory failure | HB2023 p. 11 |
+| `NonspecificUnderlying` | Process that needs an etiology listed as underlying cause | Underlying: Cerebral oedema | HB2023 p. 32 |
+| `NeoplasmNoSite` | Cancer without primary site or cell type | I(b) Metastatic carcinoma | HB2023 p. 11 |
+| `StrokeNoType` | Stroke without type (ischaemic/haemorrhagic/embolic) | I(a) Stroke; I(a) CVA | HB2023 p. 11 |
+| `DementiaNoType` | Dementia without type (Alzheimer/vascular/Lewy/FTD/mixed) | I(b) Dementia | HB2023 p. 11 |
+| `DiabetesNoType` | Diabetes without type (type 1/type 2/gestational/secondary) | II DM | HB2023 p. 11 |
+| `InfectionNoOrganism` | Pneumonia/sepsis/UTI/meningitis without organism or "culture-negative" | I(a) Sepsis; I(b) Pneumonia | HB2023 p. 11 |
+| `DrugNotNamed` | Broad drug term without substance named | I(b) Polypharmacy | HB2023 pp. 11–12 |
+| `CareComplication` | "Complication of surgery" / "iatrogenic" without underlying disease + complication | I(a) Complication of surgery | HB2023 p. 13 |
+| `Abbreviation` | Banned abbreviation (CVA, AKI, PPH, MDR-TB alone, etc.) | See `mccd-banned-abbreviations.csv` | HB2023 p. 7, p. 12 |
+| `Illegible` | Handwriting, signature or MMC number not reconstructable | — | India MCI guidance |
+| `MLCNotRegistered` | MLC indicated by wording / manner but not registered | `mlc_indicated=Y`, `mlc_registered=N` | CrPC / BNSS 2023 |
+| `MaternalOmitted` | Woman aged 15–49 without pregnancy status | — | HB2023 Item 36 |
 
 ### 8.3 Autopsy concordance (Goldman)
 - Class I: major missed diagnosis; treatment would likely have changed outcome.
