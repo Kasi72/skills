@@ -799,6 +799,21 @@ def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("csv")
     ap.add_argument("--report", default=None)
+    ap.add_argument(
+        "--jurisdiction",
+        choices=["india", "us", "all"],
+        default="india",
+        help=(
+            "Which MCCD certification-quality rule set to apply. "
+            "'india' (default) runs universal CoD principles plus the Indian "
+            "MCCD Form 4 checks but skips the US NCHS Item 31-44 checks "
+            "(medical examiner referral, tobacco, injury items, transport role, "
+            "autopsy-findings-used), which contaminate Indian MCCD statistics "
+            "when applied out of jurisdiction. 'us' runs the full NCHS-aligned "
+            "rule set (what CauseChainLens itself does). 'all' is an alias for "
+            "'us' and keeps every rule on; useful only for research comparison."
+        ),
+    )
     a = ap.parse_args()
 
     errors, warnings = [], []
@@ -846,14 +861,25 @@ def main():
         def W(col, msg):
             warnings.append((cc, col, msg))
 
-        # In v3 mode, auto-derive v2 cod_immediate / cod_underlying from the
-        # per-line data when left blank, so v2 downstream code keeps working.
-        # Also pre-fill contributory_icd placeholders when their line is NA.
+        # v3+ per-line MCCD columns (cod_line_a..d) are **the text as certified**
+        # by the attending doctor. cod_immediate / cod_underlying (v2) are the
+        # **reviewer-corrected** chain, used downstream for ICD-10 coding and
+        # cause-of-death statistics. MCCD-quality error statistics must reflect
+        # what was certified — not what the reviewer corrected — so the text
+        # checks run against cod_line_a..d when present, not against the
+        # corrected values. The two remain populated independently:
+        #   cod_line_a..d  → input for check_mccd_text, check_mccd_structure
+        #   cod_immediate, cod_underlying  → ICD-10 chapter tallies, leading-
+        #     causes table, exported CSV downstream
+        # On v2-only rows (no per-line columns), the fallback below uses
+        # cod_immediate / cod_underlying since nothing else is available.
+        def _f(v): return v and v.strip() and v.strip().upper() not in ("NA", "NR", "NONE")
         if schema_in_use >= 3:
-            def _f(v): return v and v.strip() and v.strip().upper() not in ("NA", "NR", "NONE")
             order = ["a", "b", "c", "d"]
             used_keys = [k for k in order if _f(d.get(f"cod_line_{k}", ""))]
             if used_keys:
+                # Only backfill when the reviewer left the v2 field blank, so
+                # we do not overwrite an explicit reviewer-corrected entry.
                 if not d["cod_immediate"].strip():
                     d["cod_immediate"] = d.get(f"cod_line_{used_keys[0]}", "").strip()
                 if not d["cod_underlying"].strip():
@@ -961,9 +987,26 @@ def main():
         # We report every finding as a warning so the committee sees it, except
         # for the classical "mode of dying as underlying cause" which stays an
         # error (it is the single most common MCCD failure in Indian audits).
+        # Score MCCD quality on CERTIFIED text (per-line on v3+, else v2
+        # cod_immediate/cod_underlying as a fallback). This is what reaches the
+        # institution's MCCD-accuracy run chart; the reviewer's corrected chain
+        # is not what the attending doctor wrote and so cannot be used to
+        # measure certification quality.
         mccd_hits = []
-        mccd_hits += check_mccd_text("I(a) immediate", d["cod_immediate"], is_underlying=False)
-        mccd_hits += check_mccd_text("underlying cause", d["cod_underlying"], is_underlying=True)
+        if schema_in_use >= 3:
+            order = ["a", "b", "c", "d"]
+            certified_used = [k for k in order if _f(d.get(f"cod_line_{k}", ""))]
+            if certified_used:
+                immediate_cert = d.get(f"cod_line_{certified_used[0]}", "").strip()
+                underlying_cert = d.get(f"cod_line_{certified_used[-1]}", "").strip()
+            else:
+                immediate_cert = d["cod_immediate"]
+                underlying_cert = d["cod_underlying"]
+        else:
+            immediate_cert = d["cod_immediate"]
+            underlying_cert = d["cod_underlying"]
+        mccd_hits += check_mccd_text("I(a) immediate (as certified)", immediate_cert, is_underlying=False)
+        mccd_hits += check_mccd_text("underlying cause (as certified)", underlying_cert, is_underlying=True)
         # Structure checks fire only on v3 rows with per-line data.
         lowest_line_text = ""
         if schema_in_use >= 3:
@@ -983,8 +1026,30 @@ def main():
                 d.get("cod_line_c", ""), d.get("cod_line_d", ""),
                 d.get("cod_part_ii", ""),
             ])
-            mccd_hits += check_mccd_manner(d, all_text, lowest_line_text)
-            mccd_hits += check_mccd_items(d, all_text)
+            # US NCHS Item 31-44 checks. Gated by --jurisdiction so Indian
+            # MCCD statistics are not polluted with US-only compliance warnings
+            # (medical examiner referral, tobacco, injury-item fields,
+            # transport role, autopsy-findings-used). See argparse for details.
+            if a.jurisdiction in ("us", "all"):
+                mccd_hits += check_mccd_manner(d, all_text, lowest_line_text)
+                mccd_hits += check_mccd_items(d, all_text)
+            else:  # india
+                # Even on 'india', keep the universal subset that Indian MCCD
+                # Form 4 does expect: a natural-manner death must not carry
+                # external-cause wording (ExternalNatural / ExternalCueHint),
+                # and a female death of reproductive age should carry a
+                # pregnancy-status finding.
+                india_codes = {
+                    "MannerMissing", "ExternalNatural", "ExternalCueHint",
+                    "PregnancyMissing", "PregnancyMale", "PregnancyAgeVerify",
+                    "PregnancyCause",
+                }
+                _manner_hits = check_mccd_manner(d, all_text, lowest_line_text)
+                _item_hits = check_mccd_items(d, all_text)
+                mccd_hits += [
+                    (c, m) for c, m in (_manner_hits + _item_hits)
+                    if c in india_codes
+                ]
         for code, msg in mccd_hits:
             if code == "ModeOfDying":
                 E("cod_immediate" if "I(a)" in msg else "cod_underlying", msg)
