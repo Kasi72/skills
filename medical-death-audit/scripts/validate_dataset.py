@@ -292,6 +292,8 @@ CARE_COMPLICATION_WORDS = re.compile(
     r"\b(complication of surgery|surgical complication|post-?operative|iatrogenic|"
     r"adverse (drug )?reaction|adverse effect)\b", re.I,
 )
+# External-cause wording that, if present in any MCCD text field, implies the
+# manner of death is NOT Natural and an ICD-10 V01-Y98 code must be populated.
 EXTERNAL_CAUSE_WORDS = re.compile(
     r"\b(injur\w*|trauma\w*|gunshot|firearm|stab wound|stabbing|fall(?:ing|en|s)?|fell|"
     r"drown\w*|hanging|strangulation|ligature|suffocation|smother\w*|overdose|poisoning|"
@@ -299,6 +301,31 @@ EXTERNAL_CAUSE_WORDS = re.compile(
     r"carbon monoxide|smoke inhalation|assault|beaten|self-inflicted|suicide|homicide|"
     r"snake ?bite|envenomation|organophosphate|pesticide|insecticide)\b", re.I,
 )
+
+# Clinical compound terms where "injury" (or "trauma") is a pathological
+# descriptor, not an external-cause event. These are stripped from the text
+# before EXTERNAL_CAUSE_WORDS runs, so the cue "external-cause wording present"
+# does not fire on acute kidney injury, acute lung injury, ischaemic brain
+# injury, etc. Match order matters: longer / more specific phrases first so
+# they consume the "injury" token before shorter ones can.
+CLINICAL_INJURY_COMPOUNDS = re.compile(
+    r"\b(transfusion[- ]related acute lung injur\w*|"
+    r"hypoxic[- ]ischa?emic (brain|encephalopathic) injur\w*|"
+    r"acute kidney injur\w*|acute lung injur\w*|"
+    r"(ischa?emic|hypoxic|anoxic|reperfusion|myocardial|kidney|renal|hepatic|"
+    r"drug[- ]induced|chemotherapy[- ]induced|radiation[- ]induced) "
+    r"(brain )?injur\w*|"
+    r"ventilator[- ]induced lung injur\w*)\b", re.I,
+)
+
+
+def _strip_clinical_injury(text):
+    """Replace clinical compound injury/trauma phrases with spaces so they
+    do not trigger the external-cause cue. Preserves length for offset-based
+    messages downstream."""
+    if not text:
+        return text
+    return CLINICAL_INJURY_COMPOUNDS.sub(lambda m: " " * len(m.group(0)), text)
 
 # Intervals typed on the MCCD ("2 days", "hours", "about 3 years", "Unknown").
 # parse_interval_minutes returns (min, max) in minutes or None when unreadable;
@@ -469,7 +496,7 @@ def check_mccd_text(field_label, text, is_underlying=False):
         out.append(("DrugNotNamed", f"{field_label}: broad drug term — name each substance"))
     if CARE_COMPLICATION_WORDS.search(t):
         out.append(("CareComplication", f"{field_label}: complication of care — state the underlying disease being treated plus the complication"))
-    if EXTERNAL_CAUSE_WORDS.search(t):
+    if EXTERNAL_CAUSE_WORDS.search(_strip_clinical_injury(t)):
         out.append(("ExternalCueHint", f"{field_label}: external-cause wording present — confirm cod_external_icd is V01-Y98 and MLC is registered"))
     # Prematurity / SIDS (neonatal specificity). Age < 1 year.
     if re.search(r"\bprematur\w*\b|\bpreterm\b", t, re.I):
@@ -649,7 +676,7 @@ def check_mccd_manner(ws, all_text, lines_used_text=""):
     if manner_l == "undetermined":
         out.append(("MannerUndetermined", "Manner of death is 'Could not be determined' — ensure autopsy, toxicology and inquest findings were considered."))
 
-    has_external = bool(EXTERNAL_CAUSE_WORDS.search(all_text))
+    has_external = bool(EXTERNAL_CAUSE_WORDS.search(_strip_clinical_injury(all_text)))
     external_natural = False
     if manner_l == "natural" and has_external:
         external_natural = True
@@ -696,7 +723,7 @@ def check_mccd_manner(ws, all_text, lines_used_text=""):
             out.append(("TransportRole", f"'{transport_hint.group(0)}' suggests a transportation injury, but Item 44 (transport role) is blank."))
 
     if manner_l in ("accident", "suicide", "homicide") and lines_used_text:
-        if not EXTERNAL_CAUSE_WORDS.search(lines_used_text) and not ME_REFERRAL_REFER.search(lines_used_text):
+        if not EXTERNAL_CAUSE_WORDS.search(_strip_clinical_injury(lines_used_text)) and not ME_REFERRAL_REFER.search(lines_used_text):
             out.append(("InjuryLowestLine", f"Manner is '{manner}' but the lowest Part I line does not describe an injury or poisoning — the external cause should be the underlying cause."))
 
     return out
