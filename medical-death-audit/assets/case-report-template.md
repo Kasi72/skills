@@ -210,6 +210,8 @@
 
 ## PART F — GRADING
 
+### F1. Structured Judgement Review by phase
+
 | Phase (Structured Judgement Review) | Score (1–5) | Explicit judgement |
 | --- | --- | --- |
 | Admission and initial care | | |
@@ -219,10 +221,27 @@
 | End-of-life care | | |
 | **Overall** | | |
 
-- **Hogan preventability [1–6]:** [justification — evidence for and against]
-- **Avoidability (Indian classification):** [Hogan 1–2 Not avoidable · 3 Possibly avoidable · 4–6 Avoidable]
-- **NCEPOD [A–F]:** [justification]
-- **Points for committee decision:** [any grade where reviewers could reasonably differ]
+**Justifying each phase score.** Every phase scored ≤3 needs one to two sentences citing the page(s) or time(s) in the timeline that led to the score. Phases scored NA say why (no procedure, no EOL decision point, etc.). Do not leave a phase blank — `NA` with a one-line reason is an answer; blank is not.
+
+SJR scale: 1 very poor · 2 poor · 3 adequate · 4 good · 5 excellent.
+
+### F2. Hogan preventability — for / against
+
+Use this structure to discipline the score and avoid inflating preventability. Write three concrete items each side, drawn from the timeline; the committee then sees what a realistic counterfactual would require.
+
+| For preventability (a different system or decision would have saved or meaningfully delayed death) | Against preventability (unsalvageable factors at the time of the relevant decision) |
+| --- | --- |
+| 1. | 1. |
+| 2. | 2. |
+| 3. | 3. |
+
+- **Hogan preventability [1–6]:** ___ · 1 definitely not preventable · 2 slight chance · 3 possibly preventable (<50 %) · 4 probably preventable (>50 %) · 5 strong chance · 6 definitely preventable.
+- **Avoidability (Indian classification):** Hogan 1–2 Not avoidable · 3 Possibly avoidable · 4–6 Avoidable → ___
+- **NCEPOD [A–F]:** ___ · A good practice · B room for improvement in clinical care · C organisational · D both · E less than satisfactory · F insufficient data.
+
+### F3. Points for committee decision
+
+Any grade where reviewers could reasonably differ, or where a phase was scored against a standard marked **[verify]** in `references/standards.md`. Committee signs off after discussing these.
 
 ---
 
