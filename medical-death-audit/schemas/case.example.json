@@ -1,0 +1,268 @@
+{
+  "schema_version": "5.0",
+  "case_code": "TB-2027-002",
+  "case_metadata": {
+    "age_years": 58,
+    "sex": "F",
+    "district": "Erode",
+    "residence": "Rural",
+    "occupation": "Agriculture",
+    "marital_status": "Widowed",
+    "insurance": "CMCHIS",
+    "admission_datetime": "2026-12-20T11:40:00",
+    "death_datetime": "2026-12-25T05:05:00",
+    "arrival_mode": "OwnVehicle",
+    "referral_source": "Self",
+    "department": "Medicine",
+    "place_of_death": "Ward",
+    "comorbidities": ["DM", "CKD", "TB", "Other"],
+    "charlson_index": 5
+  },
+  "intake": {
+    "ocr_quality": "Good",
+    "present_sections": ["front_sheet", "ed_notes", "investigations", "progress_notes", "death_summary", "mccd"],
+    "missing_sections": ["nursing_chart_day_2_overnight"],
+    "pages_total": 12,
+    "deidentified_on": "2027-01-02"
+  },
+  "evidence": [
+    { "id": "E001", "source": "p.2, ED triage", "text": "BP 94/60, HR 126, RR 30, SpO2 on air 84%, Temp 38.9; triaged Yellow", "reliability": "high" },
+    { "id": "E002", "source": "p.3, ED notes 12:10", "text": "Bilateral coarse crepts R>L upper zone; impression 'PTB vs sepsis vs AKI on CKD'", "reliability": "high" },
+    { "id": "E003", "source": "p.4, investigations", "text": "CXR: right upper-zone fibro-cavitary lesion with bilateral nodular shadows", "reliability": "high" },
+    { "id": "E004", "source": "p.5, admission note 15:20", "text": "Admitted to FW Ward 4 bed 11 (6-bed cubicle); no respiratory precautions ordered", "reliability": "high", "flags": ["overwritten"] },
+    { "id": "E005", "source": "p.7, Day 3 10:10", "text": "CBNAAT: M. tuberculosis DETECTED; Rifampicin-sensitive", "reliability": "high" },
+    { "id": "E006", "source": "p.7, Day 3 13:00", "text": "Unit chief round: 'DNR to be discussed with son'", "reliability": "high" },
+    { "id": "E007", "source": "p.9, Day 5 16:00", "text": "DNR agreed and documented", "reliability": "high" },
+    { "id": "E008", "source": "p.10, Day 6 07:20", "text": "Body handover; verbal 'wear mask'; no written infection-control leaflet", "reliability": "high" },
+    { "id": "E009", "source": "p.8, Day 4 08:00", "text": "PG: 'For ICU if bed available. ICU not taking TB patients in general ICU (infection control).'", "reliability": "high" }
+  ],
+  "timeline": [
+    { "id": "T001", "timestamp": "2026-12-20T11:40:00", "event": "Arrival at ED", "timestamp_kind": "completed", "actor_role": "triage nurse", "evidence_refs": ["E001"], "phase": "ed" },
+    { "id": "T002", "timestamp": "2026-12-20T12:10:00", "event": "ED examination", "actor_role": "PG ED duty", "evidence_refs": ["E002"], "phase": "ed" },
+    { "id": "T003", "timestamp": "2026-12-20T13:00:00", "event": "CXR reported", "timestamp_kind": "result_reviewed", "evidence_refs": ["E003"], "phase": "ed" },
+    { "id": "T004", "timestamp": "2026-12-20T15:20:00", "event": "Admitted to general cubicle", "actor_role": "admitting PG", "evidence_refs": ["E004"], "phase": "ward" },
+    { "id": "T005", "timestamp": "2026-12-21T14:00:00", "event": "Sputum collected", "timestamp_kind": "performed", "phase": "ward" },
+    { "id": "T006", "timestamp": "2026-12-22T10:10:00", "event": "CBNAAT result reviewed", "timestamp_kind": "result_reviewed", "evidence_refs": ["E005"], "phase": "ward" },
+    { "id": "T007", "timestamp": "2026-12-22T13:00:00", "event": "DNR raised for discussion", "timestamp_kind": "decided", "evidence_refs": ["E006"], "phase": "eol" },
+    { "id": "T008", "timestamp": "2026-12-22T16:30:00", "event": "ATT started", "timestamp_kind": "performed", "phase": "ward" },
+    { "id": "T009", "timestamp": "2026-12-23T08:00:00", "event": "ICU referral declined", "timestamp_kind": "decided", "evidence_refs": ["E009"], "phase": "icu" },
+    { "id": "T010", "timestamp": "2026-12-24T16:00:00", "event": "DNR agreed and documented", "timestamp_kind": "decided", "evidence_refs": ["E007"], "phase": "eol" },
+    { "id": "T011", "timestamp": "2026-12-25T05:05:00", "event": "Death pronounced", "phase": "posthumous" },
+    { "id": "T012", "timestamp": "2026-12-25T07:20:00", "event": "Body handover without infection-control leaflet", "evidence_refs": ["E008"], "phase": "posthumous" }
+  ],
+  "standards": [
+    { "id": "S001", "name": "Senior bedside review", "threshold": "<=1 h when NEWS2 >=7 or shock", "source": "Institutional framework aligned with RCP NEWS2 2017", "verified_on": "2026-11-05", "tier": "NEWS2 >=7" },
+    { "id": "S002", "name": "Respiratory precautions for suspected TB", "threshold": "Side-room allocation within 2 h of suspicion; N95 for staff", "source": "WHO guidance on TB infection prevention (2019); NTEP operational guideline", "verified_on": "2026-11-05" },
+    { "id": "S003", "name": "Diagnostic CBNAAT", "threshold": "Sputum CBNAAT within 2 h of suspicion on any cavitary CXR", "source": "Institutional framework, NTEP 2024", "verified_on": "2026-11-05" },
+    { "id": "S004", "name": "Infection-control advice at body handover", "threshold": "Written leaflet + verbal counselling for open TB, MDR-TB, HIV, COVID, VHF", "source": "Framework domain N (v5)", "verified_on": "2027-01-02" }
+  ],
+  "findings": [
+    {
+      "id": "F001",
+      "summary": "No respiratory precautions for 72 h; open smear-positive TB in 6-bed cubicle",
+      "domain": "K",
+      "evidence_refs": ["E003", "E004", "E005"],
+      "standard_ref": "S002",
+      "observation": "Patient with cavitary CXR and high clinical suspicion of PTB was admitted to an open 6-bed cubicle with no respiratory precautions; sputum confirmed smear-positive M. tuberculosis 48 h after admission.",
+      "variance": "Side room not allocated within 2 h of suspicion, never allocated in fact; 6 co-patients exposed.",
+      "clinical_significance": "Does not plausibly affect this patient's outcome (disease already advanced), but an immediate infection-prevention hazard for six co-patients and staff.",
+      "conclusion": "Not met; a system problem urgent enough to act on regardless of contribution to this specific death.",
+      "evidence_status": "documented",
+      "quality": "not_met",
+      "impact": "none_established",
+      "confidence": "high",
+      "priority": "immediate",
+      "action_refs": ["A001"]
+    },
+    {
+      "id": "F002",
+      "summary": "CBNAAT delayed 24 h after cavitary CXR; ATT delayed a further 30 h after result",
+      "domain": "D",
+      "evidence_refs": ["E003", "E005"],
+      "standard_ref": "S003",
+      "observation": "Cavitary CXR visible on Day 1; CBNAAT ordered on Day 2, reported Day 3; ATT started Day 3 16:30 (>36 h after result).",
+      "variance": "Both the diagnostic test and the definitive treatment were delayed against the institutional standard.",
+      "clinical_significance": "ATT does not act within the time she survived, so the therapeutic delay is unlikely to have changed the outcome; however, earlier diagnosis would have enabled side-room allocation and may have enabled HDU referral.",
+      "conclusion": "Not met; contributory through its downstream effect on isolation and escalation more than through drug action.",
+      "evidence_status": "documented",
+      "quality": "not_met",
+      "impact": "possible",
+      "confidence": "high",
+      "priority": "high"
+    },
+    {
+      "id": "F003",
+      "summary": "ICU referral refused on infection-control grounds",
+      "domain": "G",
+      "evidence_refs": ["E009"],
+      "standard_ref": "S001",
+      "observation": "Day 4 referral for ICU declined explicitly because 'ICU not taking TB patients in general ICU (infection control)'.",
+      "variance": "An infection-control reason to refuse a critically ill TB patient is not valid when an isolation bay exists or can be improvised; the standard is to escalate and isolate, not to refuse.",
+      "clinical_significance": "Earlier critical-care support plausibly affects mortality for TB-related respiratory failure with multi-organ dysfunction; the argument is weak given late presentation and advanced disease, hence impact: possible not substantial.",
+      "conclusion": "Not met; a system policy failure with documented patient impact.",
+      "evidence_status": "documented",
+      "quality": "not_met",
+      "impact": "possible",
+      "confidence": "high",
+      "priority": "high",
+      "action_refs": ["A002"]
+    },
+    {
+      "id": "F004",
+      "summary": "DNR follow-through took 48 h; 48 h of non-beneficial aggressive care in the gap",
+      "domain": "N",
+      "evidence_refs": ["E006", "E007"],
+      "observation": "DNR raised on Day 3 at 13:00; agreed and documented only on Day 5 at 16:00.",
+      "variance": "EOL decision not followed through within 24 h of being raised.",
+      "clinical_significance": "The gap represents dignity and resource cost rather than preventability of the death itself.",
+      "conclusion": "Not met; documentation and communication failure.",
+      "evidence_status": "documented",
+      "quality": "not_met",
+      "impact": "minimal",
+      "confidence": "high",
+      "priority": "routine"
+    },
+    {
+      "id": "F005",
+      "summary": "No infection-control leaflet at body handover for open smear-positive TB",
+      "domain": "N",
+      "evidence_refs": ["E008"],
+      "standard_ref": "S004",
+      "observation": "Body handed to family at 07:20. Verbal 'wear mask' noted; no written leaflet in Tamil or English given to family or undertaker.",
+      "variance": "Written infection-control advice is required for open TB at body handover; not delivered.",
+      "clinical_significance": "Community transmission risk for the bereaved family and for the undertaker handling preparations.",
+      "conclusion": "Not met; ★ red flag in domain N.",
+      "evidence_status": "documented",
+      "quality": "not_met",
+      "impact": "possible",
+      "confidence": "high",
+      "priority": "immediate",
+      "action_refs": ["A003"]
+    }
+  ],
+  "rca_hypotheses": [
+    {
+      "id": "R001",
+      "statement": "General ICU lacks a negative-pressure isolation bay, so TB patients are routinely excluded from ICU escalation",
+      "category": "environment",
+      "supports_findings": ["F003"],
+      "status": "established",
+      "evidence_refs": ["E009"]
+    },
+    {
+      "id": "R002",
+      "statement": "No institutional pathway ensuring respiratory precautions for every suspected smear-positive TB within 2 h of suspicion",
+      "category": "organisation",
+      "supports_findings": ["F001"],
+      "status": "supported"
+    },
+    {
+      "id": "R003",
+      "statement": "No standardised DNR bundle requiring follow-through within 24 h of raising",
+      "category": "task",
+      "supports_findings": ["F004"],
+      "status": "supported"
+    }
+  ],
+  "verifications": [
+    {
+      "id": "V001",
+      "question": "Is the ICU's infection-control TB-exclusion practice written as local policy, or is it informal? If written, which order/circular?",
+      "blocks_findings": ["F003"]
+    }
+  ],
+  "actions": [
+    {
+      "id": "A001",
+      "text": "Written pathway: every suspected smear-positive TB gets respiratory precautions + side-room allocation within 2 h of suspicion.",
+      "findings_addressed": ["F001"],
+      "owner_role": "Clinical director",
+      "due": "2027-02-01",
+      "strength": "strong",
+      "status": "proposed",
+      "outcome_measure": "Proportion of suspected-TB admissions with respiratory precautions ordered within 2 h (target >=95%)"
+    },
+    {
+      "id": "A002",
+      "text": "Retrofit one negative-pressure isolation bay in General ICU; agreed interim policy within 30 days; capital project within 12 months.",
+      "findings_addressed": ["F003"],
+      "owner_role": "Hospital development committee + CMO",
+      "due": "2027-12-31",
+      "strength": "strong",
+      "status": "proposed",
+      "outcome_measure": "TB patients needing ICU escalated within 2 h of referral (target 100%)"
+    },
+    {
+      "id": "A003",
+      "text": "Infection-control leaflet (Tamil + English) at every notifiable-disease death; checklist added to death summary.",
+      "findings_addressed": ["F005"],
+      "owner_role": "Infection control + MRD",
+      "due": "2027-02-01",
+      "strength": "strong",
+      "status": "proposed",
+      "outcome_measure": "Proportion of notifiable-disease body handovers with leaflet documented (target 100%)"
+    }
+  ],
+  "decisions": [],
+  "mccd": {
+    "certified": {
+      "line_a": "Cardiorespiratory arrest",
+      "line_b": "Respiratory failure",
+      "line_c": "Pulmonary Koch's",
+      "part_ii": "DM, CKD, anaemia",
+      "manner": "Natural",
+      "certified_by_role": "PG General Medicine (labelled PG Respiratory Medicine — grade mismatch)",
+      "error_types": ["ModeOfDying", "OrganFailureNoCause", "Abbreviation", "NonspecificUnderlying"]
+    },
+    "corrected": {
+      "line_a": "Septic shock, culture-negative, with refractory hypoxaemic respiratory failure",
+      "line_b": "Advanced bilateral cavitary pulmonary tuberculosis, smear positive, rifampicin-sensitive",
+      "part_ii": "Type 2 diabetes mellitus uncontrolled; Chronic kidney disease aetiology unspecified; Acute kidney impairment KDIGO 3; Severe protein-energy undernutrition",
+      "manner": "Natural",
+      "icd10": {
+        "immediate": "A41.9",
+        "underlying": "A15.0",
+        "contributory": ["E11.9", "N18.9", "D50.9", "E43"]
+      },
+      "change_reasons": [
+        { "line": "Ia", "reason": "Mode of dying certified; replaced with the proximate pathological process", "evidence_refs": ["E003"] },
+        { "line": "Ib", "reason": "Organ failure named without its etiology; replaced with the underlying TB", "evidence_refs": ["E005"] }
+      ]
+    }
+  },
+  "grading": {
+    "tier": 3,
+    "expected_death": "Expected",
+    "sjr_phases": {
+      "admission":    { "score": 2, "judgement": "NEWS2 11 not computed; no critical-care call; open cubicle despite cavitary CXR.", "evidence_refs": ["E001", "E003", "E004"] },
+      "ongoing":      { "score": 2, "judgement": "CBNAAT delayed 24 h; ATT delayed 30 h after result; shock Day 3 night managed in ward; ICU refused invalid grounds.", "evidence_refs": ["E005", "E009"] },
+      "procedure":    { "score": null, "reason_if_na": "No procedure other than NIV trial." },
+      "perioperative":{ "score": null, "reason_if_na": "No surgery." },
+      "end_of_life":  { "score": 2, "judgement": "DNR follow-through 48 h late; body handover without infection-control leaflet.", "evidence_refs": ["E006", "E007", "E008"] }
+    },
+    "sjr_overall": 2,
+    "hogan": 4,
+    "hogan_for": [
+      { "text": "NEWS2 11 at arrival warranted critical-care referral; a step-down bed on Day 1 could have delivered NIV earlier and monitored shock onset.", "evidence_refs": ["E001"] },
+      { "text": "CBNAAT on arrival would have allowed ATT on Day 1, 36 h earlier than delivered.", "evidence_refs": ["E003", "E005"] },
+      { "text": "Respiratory precautions + side room on Day 1 would have prevented exposure of 6 co-patients, independent preventability argument.", "evidence_refs": ["E004"] }
+    ],
+    "hogan_against": [
+      { "text": "Disease was advanced on arrival; cavitary bilateral involvement, severe wasting." },
+      { "text": "Renal reserve exhausted (Cr 3.8 on arrival, 4.9 by Day 4)." },
+      { "text": "Drug therapy for pulmonary TB does not act within the ~89 h she survived after ATT." }
+    ],
+    "avoidability": "Avoidable",
+    "ncepod": "D",
+    "main_delay": "3b"
+  },
+  "governance": {
+    "reviewers": [
+      { "role": "Audit committee chair", "agreement": "not_yet" },
+      { "role": "Pulmonology unit chief", "agreement": "not_yet" }
+    ],
+    "revisions": [
+      { "revision_no": 1, "date": "2027-01-02", "summary": "Initial AI-assisted draft by medical-death-audit skill v5 (HEAD 1c06784)." }
+    ]
+  }
+}

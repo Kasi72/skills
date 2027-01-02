@@ -29,6 +29,9 @@ The OCR markdown (`<case-code>-OCR.md` or its `_DEID` copy) is a **restricted in
 - `references/specialty-modules.md` — extra review for maternal, neonatal/child, surgical, trauma, ICU and inpatient-suicide deaths.
 - `references/self-check.md` — the checks to run on your own draft before handing it over, including confidence ratings.
 - `references/site-profile.md` — how to fill the template's letterhead placeholders (institution, reviewer name, department) locally at render time, in three optional ways (one-time local edit, per-report find-and-replace, or Pandoc header-includes for a per-page running header). The public skill never writes these into the markdown. Also describes an optional local `references/local-gos.md` for state-specific G.O., circular and proforma numbers the reviewer maintains and verifies.
+- `references/canonical-case.md` — V5 design note. Describes the canonical `case.json` format, the eight permanent ID families (E/T/S/F/R/V/A/D), the five-component finding structure and the five-dimension classification. Read it before editing any of the files under `schemas/` or when a later phase regenerates deliverables from the JSON.
+- `schemas/case.schema.json` — JSON Schema (draft-07) for the canonical case. Validated by `scripts/case_record.py`.
+- `schemas/case.example.json` — worked example (the mock TB-2027-002 case) showing every ID family populated; use it as the reference when hand-authoring a new `case.json`.
 - `references/data-dictionary.md` — the 86 columns of the one-row-per-case dataset (schema v4), with allowed codes. Legacy v2 (67 cols) and v3 (76 cols) headers stay valid. Read it before Step 11.
 - `assets/committee-brief-template.md` — the 2-page meeting handout (Deliverable 1).
 - `assets/case-report-template.md` — the full dossier structure (Deliverable 2), organised for Indian / Tamil Nadu death audit committees.
@@ -44,6 +47,8 @@ The OCR markdown (`<case-code>-OCR.md` or its `_DEID` copy) is a **restricted in
   - `make_slides.py` — de-identified PowerPoint for a case or for the monthly meeting.
   - `action_register.py` — running Action Taken Report register with working-day due dates.
   - `reliability.py` — agreement (kappa) between AI draft, Reviewer 1, Reviewer 2 and the final grade.
+  - `case_record.py` — load and validate a canonical `case.json` against `schemas/case.schema.json`. Cross-checks every `evidence_refs`, `action_refs`, `verification_refs`, `supports_findings` and `standard_ref` resolves to an ID that exists in its own collection. `--strict` uses the `jsonschema` package for full draft-07 validation when installed. `--ids-only` prints the ID inventory.
+  - `case_from_csv.py` — one-way migrator from a dataset row to a `case.json` stub. Populates case_metadata, MCCD (certified and corrected split correctly) and grading numbers; leaves evidence/timeline/findings empty for the reviewer to lift from the dossier. For bulk backfill of historical rows; routine audits write the canonical JSON directly.
   - `mortality_spc.py` — monthly p-charts, funnel plots by unit, risk-adjusted observed/expected (needs MRD denominators).
   - `scores.py` — NEWS2, RTS, ISS, TRISS, P-POSSUM calculators.
 

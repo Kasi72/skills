@@ -1,0 +1,374 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "$id": "https://github.com/Kasi72/skills/tree/main/medical-death-audit/schemas/case.schema.json",
+  "title": "Death Audit Canonical Case Record",
+  "description": "The single source of truth for one audited death. Every deliverable (committee brief, dossier, slides, dataset row, action register) is generated from this file. IDs are permanent within a case: E001 = evidence, T001 = timeline event, S001 = standard cited, F001 = finding, R001 = RCA hypothesis, V001 = verification question, A001 = action, D001 = committee decision. IDs survive revisions. See references/canonical-case.md for the full design.",
+  "type": "object",
+  "required": ["case_code", "schema_version", "case_metadata", "intake"],
+  "additionalProperties": false,
+  "properties": {
+    "case_code": {
+      "type": "string",
+      "pattern": "^[A-Z0-9-]{3,32}$",
+      "description": "Institutional case code. No patient identifier."
+    },
+    "schema_version": { "const": "5.0" },
+    "case_metadata": {
+      "type": "object",
+      "required": ["age_years", "sex", "admission_datetime", "death_datetime"],
+      "additionalProperties": false,
+      "properties": {
+        "age_years": { "type": "integer", "minimum": 0, "maximum": 130 },
+        "sex": { "enum": ["M", "F", "O", "NR"] },
+        "district": { "type": "string" },
+        "residence": { "enum": ["Urban", "Rural", "PeriUrban", "NR"] },
+        "occupation": { "type": "string" },
+        "education": { "type": "string" },
+        "marital_status": { "type": "string" },
+        "insurance": { "type": "string" },
+        "admission_datetime": { "type": "string", "format": "date-time" },
+        "death_datetime": { "type": "string", "format": "date-time" },
+        "arrival_mode": { "type": "string" },
+        "referral_source": { "type": "string" },
+        "department": { "type": "string" },
+        "place_of_death": { "type": "string" },
+        "comorbidities": { "type": "array", "items": { "type": "string" } },
+        "charlson_index": { "type": "integer", "minimum": 0, "maximum": 37 }
+      }
+    },
+    "intake": {
+      "type": "object",
+      "description": "Record completeness and OCR notes. Populated by Step 0.",
+      "additionalProperties": false,
+      "properties": {
+        "ocr_quality": { "enum": ["Good", "Fair", "Poor"] },
+        "missing_sections": { "type": "array", "items": { "type": "string" } },
+        "present_sections": { "type": "array", "items": { "type": "string" } },
+        "pages_total": { "type": "integer", "minimum": 0 },
+        "deidentified_on": { "type": "string", "format": "date" },
+        "uncertain_fields": { "type": "array", "items": { "type": "string" } }
+      }
+    },
+    "evidence": {
+      "type": "array",
+      "description": "Atomic source observations. Every substantive claim later in the case refers back to one or more of these IDs. Evidence is never rewritten; if an entry turns out wrong, mark reliability 'conflicting' and add a new entry citing the disagreement.",
+      "items": {
+        "type": "object",
+        "required": ["id", "source", "text"],
+        "additionalProperties": false,
+        "properties": {
+          "id": { "type": "string", "pattern": "^E[0-9]{3,}$" },
+          "source": { "type": "string", "description": "e.g. 'p.3, casualty register, 11:40 entry' — page and location, not a person." },
+          "text": { "type": "string", "description": "The observation, quoted or paraphrased faithfully. Never add clinical inference here." },
+          "reliability": { "enum": ["high", "moderate", "low", "not_assessable"], "default": "high" },
+          "flags": {
+            "type": "array",
+            "items": { "enum": ["illegible", "conflicting", "late-entry", "overwritten", "photo-quality"] }
+          }
+        }
+      }
+    },
+    "timeline": {
+      "type": "array",
+      "description": "Reconstructed chronology. Each event is either clinical (vitals, reviews, orders, drugs, procedures) or administrative (escalation calls, transfers, family communication, body handover).",
+      "items": {
+        "type": "object",
+        "required": ["id", "timestamp"],
+        "additionalProperties": false,
+        "properties": {
+          "id": { "type": "string", "pattern": "^T[0-9]{3,}$" },
+          "timestamp": { "type": "string", "format": "date-time" },
+          "timestamp_kind": {
+            "enum": ["ordered", "performed", "result_available", "result_reviewed", "decided", "completed"],
+            "description": "Four states let the audit see request-vs-delivery delays. E.g. 'CBNAAT ordered' (ordered) vs 'CBNAAT result reviewed' (result_reviewed) may be 36 h apart."
+          },
+          "event": { "type": "string" },
+          "actor_role": { "type": "string", "description": "A role, never a person's name. E.g. 'PG on ED duty', 'unit chief', 'staff nurse A shift'." },
+          "evidence_refs": { "type": "array", "items": { "type": "string", "pattern": "^E[0-9]{3,}$" } },
+          "phase": { "enum": ["prehospital", "ed", "ward", "icu", "procedure", "perioperative", "eol", "posthumous"] }
+        }
+      }
+    },
+    "standards": {
+      "type": "array",
+      "description": "Standards this case was judged against. Populated from references/standards.md. Duplicating them here pins the version of each standard at audit time — later edits to the library do not retrospectively change the judgement.",
+      "items": {
+        "type": "object",
+        "required": ["id", "name", "threshold", "source"],
+        "additionalProperties": false,
+        "properties": {
+          "id": { "type": "string", "pattern": "^S[0-9]{3,}$" },
+          "name": { "type": "string" },
+          "threshold": { "type": "string" },
+          "source": { "type": "string" },
+          "verified_on": { "type": "string", "format": "date" },
+          "tier": { "type": "string", "description": "When the standard has tiers (e.g. NEWS2 ≥7 → 1 h), name the tier that applies to this case." }
+        }
+      }
+    },
+    "findings": {
+      "type": "array",
+      "description": "Audit findings. Every finding follows the universal 5-component structure: observation, standard, variance, clinical significance, conclusion + confidence. The five dimensions (evidence_status / quality / impact / confidence / priority) are kept separate so a documentation gap is never mistakenly reported as a care failure.",
+      "items": {
+        "type": "object",
+        "required": ["id", "summary", "evidence_refs", "evidence_status", "quality", "impact", "confidence"],
+        "additionalProperties": false,
+        "properties": {
+          "id": { "type": "string", "pattern": "^F[0-9]{3,}$" },
+          "summary": { "type": "string" },
+          "domain": { "type": "string", "pattern": "^[A-Q]$" },
+          "evidence_refs": { "type": "array", "items": { "type": "string", "pattern": "^E[0-9]{3,}$" } },
+          "standard_ref": { "type": "string", "pattern": "^S[0-9]{3,}$" },
+          "observation": { "type": "string" },
+          "variance": { "type": "string" },
+          "clinical_significance": { "type": "string" },
+          "conclusion": { "type": "string" },
+          "evidence_status": { "enum": ["documented", "inferred", "conflicting", "unavailable"] },
+          "quality": { "enum": ["met", "partly_met", "not_met", "not_assessable", "not_applicable"] },
+          "impact": { "enum": ["substantial", "possible", "minimal", "none_established", "indeterminate"] },
+          "confidence": { "enum": ["high", "moderate", "low"] },
+          "priority": { "enum": ["immediate", "high", "routine", "verification_required"] },
+          "action_refs": { "type": "array", "items": { "type": "string", "pattern": "^A[0-9]{3,}$" } },
+          "verification_refs": { "type": "array", "items": { "type": "string", "pattern": "^V[0-9]{3,}$" } },
+          "reviewer_decision": { "enum": ["pending", "confirmed", "revised", "rejected"] }
+        }
+      }
+    },
+    "rca_hypotheses": {
+      "type": "array",
+      "description": "Tier 3 only. Each contributory factor or system cause is tracked with a status so 'hypothesised' never silently becomes 'established' in later revisions.",
+      "items": {
+        "type": "object",
+        "required": ["id", "statement", "status"],
+        "additionalProperties": false,
+        "properties": {
+          "id": { "type": "string", "pattern": "^R[0-9]{3,}$" },
+          "statement": { "type": "string" },
+          "category": { "enum": ["patient", "prehospital", "clinician", "team", "task", "environment", "organisation"] },
+          "supports_findings": { "type": "array", "items": { "type": "string", "pattern": "^F[0-9]{3,}$" } },
+          "status": { "enum": ["established", "supported", "hypothesised", "disputed", "excluded"] },
+          "evidence_refs": { "type": "array", "items": { "type": "string", "pattern": "^E[0-9]{3,}$" } }
+        }
+      }
+    },
+    "verifications": {
+      "type": "array",
+      "description": "Open questions for faculty or the treating unit's right of reply. Populated from Part J1 of the report.",
+      "items": {
+        "type": "object",
+        "required": ["id", "question"],
+        "additionalProperties": false,
+        "properties": {
+          "id": { "type": "string", "pattern": "^V[0-9]{3,}$" },
+          "question": { "type": "string" },
+          "blocks_findings": { "type": "array", "items": { "type": "string", "pattern": "^F[0-9]{3,}$" } },
+          "answer": { "type": "string" },
+          "answered_on": { "type": "string", "format": "date" },
+          "answered_by_role": { "type": "string" }
+        }
+      }
+    },
+    "mccd": {
+      "type": "object",
+      "description": "Certified and corrected chains kept separately, so certification-quality statistics describe what was written, not what the reviewer would have written.",
+      "additionalProperties": false,
+      "properties": {
+        "certified": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "line_a": { "type": "string" },
+            "line_b": { "type": "string" },
+            "line_c": { "type": "string" },
+            "line_d": { "type": "string" },
+            "part_ii": { "type": "string" },
+            "manner": { "enum": ["Natural", "Accident", "Suicide", "Homicide", "Pending", "Undetermined"] },
+            "certified_by_role": { "type": "string" },
+            "certified_on": { "type": "string", "format": "date-time" },
+            "sent_to_registrar_on": { "type": "string", "format": "date-time" },
+            "error_types": { "type": "array", "items": { "type": "string" } }
+          }
+        },
+        "corrected": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "line_a": { "type": "string" },
+            "line_b": { "type": "string" },
+            "line_c": { "type": "string" },
+            "line_d": { "type": "string" },
+            "part_ii": { "type": "string" },
+            "manner": { "enum": ["Natural", "Accident", "Suicide", "Homicide", "Pending", "Undetermined"] },
+            "icd10": {
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {
+                "immediate": { "type": "string" },
+                "underlying": { "type": "string" },
+                "contributory": { "type": "array", "items": { "type": "string" } },
+                "drug_resistance": { "type": "string" },
+                "external": { "type": "string" }
+              }
+            },
+            "change_reasons": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "required": ["line", "reason"],
+                "additionalProperties": false,
+                "properties": {
+                  "line": { "enum": ["Ia", "Ib", "Ic", "Id", "II", "manner"] },
+                  "reason": { "type": "string" },
+                  "evidence_refs": { "type": "array", "items": { "type": "string", "pattern": "^E[0-9]{3,}$" } }
+                }
+              }
+            }
+          }
+        },
+        "adjudicated": {
+          "type": "object",
+          "description": "Final cause of death as confirmed by the authorised committee / clinician, if it differs from either certified or corrected. Populated in Phase 4 when adjudication workflow is in place.",
+          "additionalProperties": false,
+          "properties": {
+            "line_a": { "type": "string" },
+            "line_b": { "type": "string" },
+            "line_c": { "type": "string" },
+            "line_d": { "type": "string" },
+            "part_ii": { "type": "string" },
+            "manner": { "enum": ["Natural", "Accident", "Suicide", "Homicide", "Pending", "Undetermined"] },
+            "adjudicated_by_role": { "type": "string" },
+            "adjudicated_on": { "type": "string", "format": "date" }
+          }
+        }
+      }
+    },
+    "grading": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "tier": { "enum": [1, 2, 3] },
+        "expected_death": { "enum": ["Expected", "Unexpected"] },
+        "sjr_phases": {
+          "type": "object",
+          "description": "Each phase has its own score and a judgement paragraph citing evidence IDs. NA phases carry a reason.",
+          "additionalProperties": false,
+          "properties": {
+            "admission":     { "$ref": "#/definitions/sjr_phase" },
+            "ongoing":       { "$ref": "#/definitions/sjr_phase" },
+            "procedure":     { "$ref": "#/definitions/sjr_phase" },
+            "perioperative": { "$ref": "#/definitions/sjr_phase" },
+            "end_of_life":   { "$ref": "#/definitions/sjr_phase" }
+          }
+        },
+        "sjr_overall": { "type": "integer", "minimum": 1, "maximum": 5 },
+        "hogan": { "type": "integer", "minimum": 1, "maximum": 6 },
+        "hogan_for": {
+          "type": "array",
+          "description": "Bullets supporting preventability, each citing evidence IDs. Number open-ended; the review template drafts up to 3 but does not force 3 when evidence does not support 3.",
+          "items": {
+            "type": "object",
+            "required": ["text"],
+            "additionalProperties": false,
+            "properties": {
+              "text": { "type": "string" },
+              "evidence_refs": { "type": "array", "items": { "type": "string", "pattern": "^E[0-9]{3,}$" } }
+            }
+          }
+        },
+        "hogan_against": {
+          "type": "array",
+          "items": { "$ref": "#/properties/grading/properties/hogan_for/items" }
+        },
+        "avoidability": { "enum": ["Not_avoidable", "Possibly_avoidable", "Avoidable", "Insufficient_data"] },
+        "ncepod": { "enum": ["A", "B", "C", "D", "E", "F"] },
+        "main_delay": { "enum": ["None", "1", "2", "3a", "3b"] }
+      }
+    },
+    "actions": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["id", "text", "findings_addressed", "owner_role", "due", "strength", "status"],
+        "additionalProperties": false,
+        "properties": {
+          "id": { "type": "string", "pattern": "^A[0-9]{3,}$" },
+          "text": { "type": "string" },
+          "findings_addressed": { "type": "array", "items": { "type": "string", "pattern": "^F[0-9]{3,}$" } },
+          "owner_role": { "type": "string", "description": "Never a named person — role only." },
+          "due": { "type": "string", "format": "date" },
+          "strength": { "enum": ["strong", "intermediate", "weak"] },
+          "status": { "enum": ["proposed", "approved", "implemented", "effectiveness_verified", "closed"] },
+          "completion_evidence": { "type": "string" },
+          "outcome_measure": { "type": "string", "description": "A measurable proxy for 'did this actually work'." },
+          "effectiveness_review_date": { "type": "string", "format": "date" },
+          "effectiveness_result": { "enum": ["improved", "no_change", "worse", "not_yet_assessed"] }
+        }
+      }
+    },
+    "decisions": {
+      "type": "array",
+      "description": "Binding committee decisions. Separate from actions so their traceability is independent of whether the action has been implemented.",
+      "items": {
+        "type": "object",
+        "required": ["id", "text", "decided_on"],
+        "additionalProperties": false,
+        "properties": {
+          "id": { "type": "string", "pattern": "^D[0-9]{3,}$" },
+          "text": { "type": "string" },
+          "decided_on": { "type": "string", "format": "date" },
+          "decided_by_role": { "type": "string" }
+        }
+      }
+    },
+    "governance": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "reviewers": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": ["role"],
+            "additionalProperties": false,
+            "properties": {
+              "role": { "type": "string" },
+              "agreement": { "enum": ["agree", "agree_with_reservation", "disagree", "not_yet"] },
+              "note": { "type": "string" }
+            }
+          }
+        },
+        "meeting_no": { "type": "string" },
+        "confirmed_on": { "type": "string", "format": "date" },
+        "treating_unit_response": { "type": "string" },
+        "revisions": {
+          "type": "array",
+          "description": "Revision history. Each entry names what changed, who requested it (role), and which deliverables were re-emitted.",
+          "items": {
+            "type": "object",
+            "required": ["revision_no", "date", "summary"],
+            "additionalProperties": false,
+            "properties": {
+              "revision_no": { "type": "integer", "minimum": 1 },
+              "date": { "type": "string", "format": "date" },
+              "summary": { "type": "string" },
+              "requested_by_role": { "type": "string" },
+              "deliverables_regenerated": { "type": "array", "items": { "enum": ["brief", "dossier", "slides", "dataset_row", "action_register"] } }
+            }
+          }
+        }
+      }
+    }
+  },
+  "definitions": {
+    "sjr_phase": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "score": { "type": ["integer", "null"], "minimum": 1, "maximum": 5, "description": "null means not_applicable; pair with reason." },
+        "judgement": { "type": "string" },
+        "evidence_refs": { "type": "array", "items": { "type": "string", "pattern": "^E[0-9]{3,}$" } },
+        "reason_if_na": { "type": "string" }
+      }
+    }
+  }
+}
