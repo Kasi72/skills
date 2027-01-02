@@ -1,16 +1,42 @@
 # DEATH AUDIT REPORT
 
-**[Name of Government Medical College Hospital]** · Department of [ ] · Death Audit Committee
+<!-- PER-PAGE LETTERHEAD.
+The block below is the cover-page letterhead. For a multi-page PDF that
+repeats it on every page (matching the old departmental dossier style),
+fill the placeholders in `references/site-profile.md` and render with
+one of the methods described there (Pandoc with a header-includes file,
+browser print with an `@page` CSS rule, or a word-processor master
+page). The AUDIT-BY line is deliberately separate so it prints in the
+running footer, once per page, not here.
+-->
+
+**<<INSTITUTION_NAME>>**
+**Death Audit Report — Case <<CASE_CODE>>**
+<<INSTITUTION_LOCATION>>
+Death Audit Committee
 
 | Audit case code | Date of death | Date of review | Mortality meeting no. / date | Review tier |
 | --- | --- | --- | --- | --- |
-| [YYYY-MM-NN] | [DD/MM/YYYY] | [DD/MM/YYYY] | [ ] | [1 / 2 / 3] |
+| <<CASE_CODE>> | <<DATE_OF_DEATH>> | <<DATE_OF_REVIEW>> | <<MEETING_NO>> | <<TIER>> |
 
 | Reviewer 1 (designation, dept) | Reviewer 2 (designation, dept) | Treating unit |
 | --- | --- | --- |
-| [AI-assisted draft] | [ ] | [Unit, Dept] — not a reviewer |
+| <<REVIEWER_1>> | <<REVIEWER_2>> | <<TREATING_UNIT>> — not a reviewer |
 
 > **Confidential — for quality improvement only.** This report is a peer review document prepared for the institutional Death Audit Committee. It is not a medicolegal opinion, is not to be used for disciplinary action against individuals, and is separate from police, inquest and court processes. Patient identifiers are replaced by the audit case code.
+
+<!-- RUNNING-FOOTER CONTENT (repeated on every PDF page by Pandoc/print CSS).
+Do not delete these comments. The renderer reads them.
+
+FOOTER-LEFT:  <<INSTITUTION_NAME>> · Death Audit Report — Case <<CASE_CODE>>
+FOOTER-CENTER: Page <<page>> of <<total>>
+FOOTER-RIGHT: Confidential — quality improvement only · Fictional / Real case (delete one)
+
+HEADER-LEFT:  Audit by <<REVIEWER_1>> — <<REVIEWER_ROLE>>, <<DEPARTMENT>>
+HEADER-RIGHT: <<DATE_OF_REVIEW>>
+-->
+
+---
 
 ---
 
@@ -242,6 +268,19 @@ Use this structure to discipline the score and avoid inflating preventability. W
 ### F3. Points for committee decision
 
 Any grade where reviewers could reasonably differ, or where a phase was scored against a standard marked **[verify]** in `references/standards.md`. Committee signs off after discussing these.
+
+### F4. Committee narrative (physician's-letter synthesis)
+
+Two to four short paragraphs, written in the first person plural ("The Committee finds..."), that read the way a senior physician would read the case out at the mortality meeting. The purpose is to connect the grades in F1–F3 to the story in Parts C and D, so the structured scores do not stand alone.
+
+Structure:
+
+1. **What happened** (one paragraph) — the patient in one sentence; the hospital journey in one or two more, in plain clinical language, each clinical claim cited to its page: *"The patient was a 58-year-old woman with smear-positive pulmonary tuberculosis, type 2 diabetes mellitus and chronic kidney disease, who self-presented with four days of breathlessness and a NEWS2 of 11 [p.2]..."*.
+2. **Where the care fell short** (one paragraph) — the two or three findings that drive the SJR overall and the Hogan score, each grounded in the timeline, named as system issues rather than individual failings.
+3. **What is defensible** (one short paragraph) — advanced disease, patient factors, programmatic limits — the "against preventability" side, acknowledged.
+4. **Committee recommendation in one sentence** — the single sentence a reviewer can read aloud when presenting the case at the mortality meeting.
+
+This section is deliberately less structured than F1–F3. It is the bridge between the grading grid and the narrative, which committees read aloud more easily than tables.
 
 ---
 

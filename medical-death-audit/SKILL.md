@@ -28,6 +28,7 @@ The OCR markdown (`<case-code>-OCR.md` or its `_DEID` copy) is a **restricted in
 - `references/standards.md` — the shared standards library (time and process standards with sources). Every "Standard" in the report comes from here or from a named institutional protocol.
 - `references/specialty-modules.md` — extra review for maternal, neonatal/child, surgical, trauma, ICU and inpatient-suicide deaths.
 - `references/self-check.md` — the checks to run on your own draft before handing it over, including confidence ratings.
+- `references/site-profile.md` — how to fill the template's letterhead placeholders (institution, reviewer name, department) locally at render time, in three optional ways (one-time local edit, per-report find-and-replace, or Pandoc header-includes for a per-page running header). The public skill never writes these into the markdown. Also describes an optional local `references/local-gos.md` for state-specific G.O., circular and proforma numbers the reviewer maintains and verifies.
 - `references/data-dictionary.md` — the 67 columns of the one-row-per-case dataset (schema v2), with allowed codes. Read it before Step 11.
 - `assets/committee-brief-template.md` — the 2-page meeting handout (Deliverable 1).
 - `assets/case-report-template.md` — the full dossier structure (Deliverable 2), organised for Indian / Tamil Nadu death audit committees.
@@ -108,6 +109,10 @@ When the corrected chain carries an external cause (V/W/X/Y) or a drug/therapeut
 
 Using framework section 9: SJR phase scores (1–5) with a written explicit judgement for each phase, Hogan preventability (1–6), NCEPOD grade (A–F), contributory factor levels (major/minor). Each score needs one or two sentences of justification tied to timeline evidence. When evidence is too thin to grade, say so and choose NCEPOD F rather than guessing.
 
+**Page-citation rule (applies to every judgement scored ≤ 3 in F1, every Hogan bullet in F2, and every domain row scored N or ND in the A–Q checklist).** Every such judgement carries a page span in square brackets pointing to the OCR'd case sheet: `[p.14]` or `[p.6–p.10]` or `[p.4, p.11]`. Committees reject uncited claims. If the evidence sits in the nursing chart, name it: `[p.12, nursing chart 02:00]`. A judgement without a citation is a finding the reviewer cannot act on.
+
+**F4 — Committee narrative.** After the F1–F3 grid, write the two-to-four-paragraph physician's-letter synthesis the template describes. This is the part that reads aloud well at the mortality meeting; it is what connects the structured grades to the story. Keep it short and cited; do not repeat the grid.
+
 Also give the Indian classifications (framework section 12.1): the Three Delays with the main delay, avoidability (Avoidable / Possibly avoidable / Not avoidable, mapped from Hogan), and avoidable factors by group. These lead the committee brief; the international grades follow in the dossier.
 
 Calibrate honestly. Most deaths in a tertiary government hospital are not preventable; inflating preventability erodes trust in the audit, and deflating it hides real system failures. If you would score SJR overall 1–2 or Hogan 4–6, the case becomes Tier 3.
@@ -134,7 +139,11 @@ Use `assets/case-report-template.md` for the dossier and `assets/committee-brief
 - **I–J** reporting checklist (framework 12.2), the reviewer verification queue (J1 — the only place `[verify …]` prompts live), treating unit response (J2), reviewer agreement (J3), sign-off (J4).
 - **Annexures** full timeline (A1), domain checklist A–Q (A2), intake and OCR notes (A3). Detail lives here so the body reads straight through.
 
-Follow framework section 12 for Indian and Tamil Nadu terms. Never invent a G.O., circular or proforma number; raise the question in Part J1 instead of writing `[verify current format]` into the body. Save the brief as `<case-code>-brief.md` and the dossier as `<case-code>-dossier.md`.
+Follow framework section 12 for Indian and Tamil Nadu terms. Never invent a G.O., circular or proforma number; raise the question in Part J1 instead of writing `[verify current format]` into the body. If the user's local install carries a `references/local-gos.md` (optional, described in `references/site-profile.md`), fill verified values from it inline and drop the J1 prompt. Save the brief as `<case-code>-brief.md` and the dossier as `<case-code>-dossier.md`.
+
+**Dossier length.** The dossier is a comprehensive working document, not a summary. Target around 30–45 pages of printed output for a Tier 3 case, matching established departmental mortality-dossier conventions: full per-domain tables with narrative, detailed Part F including F4, a full RCA in Part G, a complete Annexure 1 timeline, and the A–Q checklist in Annexure 2. The committee brief stays at two pages; it is the *committee brief* that is two pages, not the dossier. Err on the side of keeping a judgement in the dossier: Part A3 lists only the top five principal findings, but the dossier names every contributing issue.
+
+**Letterhead and per-page running header.** `assets/case-report-template.md` ships with placeholder tokens (`<<INSTITUTION_NAME>>`, `<<REVIEWER_1>>`, `<<REVIEWER_ROLE>>`, `<<DEPARTMENT>>`, etc.) rather than any specific institution or reviewer. `references/site-profile.md` describes three ways to fill them locally at render time — a one-time edit of the installed template, a per-report find-and-replace, or a Pandoc header-includes file that prints the institution and reviewer on every PDF page the way the old departmental dossier did. The skill never writes an institution name or reviewer name into the markdown itself; that is applied at render. The AI's drafts remain safe to share as plain text.
 
 Before handing over, run the self-check in `references/self-check.md`: re-verify each finding against its page, test for hindsight bias, write the argument for one grade higher and one lower, tag each principal finding with confidence (high / moderate / low), and record the result in Part J1. Fix what fails rather than noting it.
 
