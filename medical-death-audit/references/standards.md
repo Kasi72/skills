@@ -15,7 +15,7 @@ Use this table for every "Standard" cell in Part C3 and every "fell below the ex
 | --- | --- | --- |
 | Triage on arrival | Within 10 min, category and time documented | Institutional (emergency triage policy) |
 | Door-to-doctor | ≤10 min for Red/Yellow triage | Institutional |
-| Senior bedside review (Assistant Professor or above) | ≤4 h of admission; at every deterioration | Institutional (this framework) |
+| Senior bedside review (Assistant Professor or above) | **Tiered.** ≤1 h of admission when NEWS2 ≥7, or any single parameter scoring 3, or shock / altered sensorium / suspected sepsis. ≤4 h for the ordinary acutely unwell admission. ≤12 h for routine admissions with a stable NEWS2. At every documented deterioration, irrespective of tier. | Institutional (this framework), aligned with RCP NEWS2 (2017) response thresholds; **canonical — every template, brief, dossier and statistics cut-point reads this row** |
 | Consultant review (unit chief / Associate Professor) | ≤24 h of admission | Institutional (this framework); UK benchmark: consultant review within 14 h (Academy of Medical Royal Colleges seven-day services standards) |
 | Early warning score — response | NEWS2 5–6 or a single parameter scoring 3: urgent bedside review by a clinician competent in acute illness (aim within 1 h). NEWS2 ≥7: emergency assessment, critical-care team | RCP NEWS2 (2017) |
 | Escalation of a new deterioration | Bedside doctor review; phone advice alone is not a response | Institutional (this framework) |

@@ -719,7 +719,23 @@ def main():
     if a.no_toc:
         prof["toc"] = False
 
-    texts = [open(p, encoding="utf-8").read() for p in a.inputs]
+    def _clean_for_render(src):
+        """Strip content that should never reach the rendered PDF:
+          - HTML comment blocks (renderer hints, header/footer specs)
+          - Unresolved <<PLACEHOLDER>> tokens — these appear as blanks so the
+            committee does not see raw template syntax
+        The cleaned text is only what the renderer sees; the source markdown
+        on disk is untouched, so the template tokens stay available for the
+        next render after the user fills them via site-profile.md.
+        """
+        # HTML comments, including multi-line
+        src = re.sub(r"<!--.*?-->", "", src, flags=re.DOTALL)
+        # Unresolved <<TOKEN>> → blank. Committees should not see template
+        # syntax; an empty field is the committee's signal to fill it.
+        src = re.sub(r"<<[A-Z_0-9]+>>", "", src)
+        return src
+
+    texts = [_clean_for_render(open(p, encoding="utf-8").read()) for p in a.inputs]
     title = prof.get("title") or first_h1(texts[0]) or "Death Audit Report"
     prof.setdefault("header_right", prof.get("report_type", "Death Audit Report").title())
 
