@@ -751,7 +751,39 @@ def main():
     ap.add_argument("--admissions", type=int)
     ap.add_argument("--discharges", type=int, help="total discharges including deaths, for gross/net death rate")
     ap.add_argument("--title", default="")
+    ap.add_argument(
+        "--from",
+        dest="from_date",
+        default=None,
+        help="Include only deaths on or after this date, YYYY-MM-DD. "
+             "Use with --to for a monthly or quarterly report. "
+             "Applied to death_datetime; rows with missing date are always dropped.",
+    )
+    ap.add_argument(
+        "--to",
+        dest="to_date",
+        default=None,
+        help="Include only deaths on or before this date, YYYY-MM-DD. "
+             "Inclusive at 23:59:59.",
+    )
+    ap.add_argument(
+        "--month",
+        default=None,
+        help="Convenience filter: YYYY-MM. Equivalent to --from YYYY-MM-01 "
+             "--to (last day of that month). Rejected if --from or --to given.",
+    )
     a = ap.parse_args()
+
+    if a.month and (a.from_date or a.to_date):
+        sys.exit("--month cannot be combined with --from or --to; pick one.")
+    if a.month:
+        try:
+            _start = pd.to_datetime(a.month + "-01")
+            _end = (_start + pd.offsets.MonthEnd(1)).normalize() + pd.Timedelta(hours=23, minutes=59, seconds=59)
+        except Exception:
+            sys.exit(f"--month must be YYYY-MM, got '{a.month}'")
+        a.from_date = _start.strftime("%Y-%m-%d")
+        a.to_date = _end.strftime("%Y-%m-%d")
 
     holidays = set()
     if a.holidays and os.path.exists(a.holidays):
@@ -765,9 +797,32 @@ def main():
     os.makedirs(os.path.join(a.out, "tables"), exist_ok=True)
     raw_cols = list(pd.read_csv(a.csv, nrows=0).columns)
     df = load(a.csv, holidays)
+    n_total = len(df)
+
+    if a.from_date or a.to_date:
+        _before = len(df)
+        if "death_ts" not in df.columns:
+            sys.exit("Cannot filter by date: death_datetime is missing from the dataset.")
+        mask_known = df["death_ts"].notna()
+        if a.from_date:
+            _from_ts = pd.to_datetime(a.from_date)
+            mask_known &= (df["death_ts"] >= _from_ts)
+        if a.to_date:
+            _to_ts = pd.to_datetime(a.to_date) + pd.Timedelta(hours=23, minutes=59, seconds=59)
+            mask_known &= (df["death_ts"] <= _to_ts)
+        df = df[mask_known].copy()
+        _after = len(df)
+        _dropped_nodate = _before - (_before if _before == len(df[df["death_ts"].notna()]) else None or 0)
+        print(f"Date filter: kept {_after} of {_before} rows "
+              f"(from={a.from_date or 'any'}, to={a.to_date or 'any'}). "
+              f"Rows with missing death_datetime are excluded.")
+
     n = len(df)
     if n == 0:
-        sys.exit("No rows in dataset.")
+        sys.exit(
+            "No rows after filtering. Check --from / --to / --month arguments, "
+            "or confirm the dataset has parseable death_datetime values."
+        )
     T = build_tables(df)
     F = figures(df, a.out, a.title)
 

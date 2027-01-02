@@ -64,7 +64,7 @@
 | 44 | dnar_documented | Y / N / NR | |
 | 45 | cod_immediate | text | Reviewer-corrected I(a) |
 | 46 | cod_immediate_icd | ICD-10 code / NR | e.g. R57.2 |
-| 47 | cod_underlying | text | Reviewer-corrected lowest line |
+| 47 | cod_underlying | text | **Reviewer-corrected** lowest line of the chain (what the doctor should have written). Drives downstream ICD-10 chapter tallies and cause-of-death statistics. Leave `cod_line_a..d` (cols 68–71) as the verbatim certification; this column is where the reviewer's correction lives |
 | 48 | cod_underlying_icd | ICD-10 code | e.g. J18.9 — required; drives cause-of-death statistics. For injury and poisoning, enter the nature-of-injury code (S00–T98, e.g. T60.0) and put the external cause in `cod_external_icd` |
 | 49 | cod_contributory_icd | `;` list / None | Part II |
 | 50 | drug_resistance_icd | ICD-10 U-chapter code / NA | e.g. `U84.3` (MDR-TB rifampicin resistance), `U84.7` (XDR-TB), `U82-U85` series. `NA` for cases with no documented resistance. Kept separate from Part II so resistance surveillance is measurable without losing comorbidities |
@@ -85,11 +85,11 @@
 | 65 | uncertain_fields | `;` list of column names / None | |
 | 66 | cod_external_icd | ICD-10 code (V01–Y98) / NA | External cause for injury and poisoning deaths, e.g. `X68` intentional self-poisoning by pesticide, `W19` fall, `V89` road traffic. `NA` for natural deaths. Must be populated whenever Part E1 of the report carries a V/W/X/Y code; the validator errors if a S/T underlying cause is left without one |
 | 67 | main_delay | None / 1 / 2 / 3a / 3b | Main delay in the Three Delays model (framework 12.1): 1 seeking care, 2 reaching facility, 3a casualty care, 3b ward/ICU care |
-| 68 | cod_line_a | text / NA | Reviewer-corrected I(a) immediate cause, exactly as it will read on Form 4. Writing the MCCD line-by-line in its own column lets the validator run the CauseChainLens-ported structure checks (line gaps, duplicate lines, interval order, "due to" inside one line). NA only when the whole case was not certified (e.g. remains transferred before Form 4) |
-| 69 | cod_line_b | text / NA | I(b) antecedent cause, due to which I(a) arose. NA when the chain is one line only |
-| 70 | cod_line_c | text / NA | I(c) antecedent cause, due to which I(b) arose. NA when not used |
-| 71 | cod_line_d | text / NA | I(d) underlying cause, due to which I(c) arose. NA when not used |
-| 72 | cod_part_ii | text / NA | Part II other significant contributing conditions not in the chain; `;`-separated list when several (e.g. `Type 2 diabetes mellitus;Hypertension;Obesity`). NA when Part II is blank |
+| 68 | cod_line_a | text / NA | **As certified by the attending doctor.** I(a) immediate cause, transcribed verbatim from Form 4 (with OCR corrections only for legibility, never for clinical content). Writing the MCCD line-by-line in its own column lets the validator run the CauseChainLens-ported structure checks against what was actually written, so the institution's MCCD-quality run chart measures certification accuracy, not the reviewer's rewritten chain. NA only when the whole case was not certified (e.g. remains transferred before Form 4). *Convention change in schema v4.1 (Jan 2027): earlier drafts conflated certified and corrected text; any row produced before Jan 2027 should be reviewed.* |
+| 69 | cod_line_b | text / NA | **As certified.** I(b) antecedent cause, due to which I(a) arose. NA when the chain is one line only |
+| 70 | cod_line_c | text / NA | **As certified.** I(c) antecedent cause, due to which I(b) arose. NA when not used |
+| 71 | cod_line_d | text / NA | **As certified.** I(d) underlying cause, due to which I(c) arose. NA when not used |
+| 72 | cod_part_ii | text / NA | **As certified.** Part II other significant contributing conditions not in the chain; `;`-separated list when several (e.g. `Type 2 diabetes mellitus;Hypertension;Obesity`). NA when Part II is blank |
 | 73 | interval_a | interval / NA | Onset-to-death interval for I(a). Accepts `hours`, `2 days`, `about 3 months`, `< 1 hour`, ranges `2 to 5 days`, or `Unknown`. The validator parses these and flags `IntervalOrder` when a line below is shorter than the line above |
 | 74 | interval_b | interval / NA | Onset-to-death interval for I(b). NA when the line is NA |
 | 75 | interval_c | interval / NA | Onset-to-death interval for I(c). NA when the line is NA |
