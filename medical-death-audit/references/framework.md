@@ -178,10 +178,15 @@ Score each item M (met), P (partly), N (not met), ND (not documented), NA. ★ =
 - Family informed of deterioration promptly; bad news by a senior.
 
 ### N. End-of-life care
-- Prognosis recognised; DNAR / limitation of treatment per ICMR and Supreme Court guidance (Common Cause 2018, 2023 simplification).
+- Prognosis recognised; senior prognostic discussion documented before the arrest call.
+- ★ DNAR / limitation-of-treatment decision followed through once raised in notes (not left as "to be discussed"); per ICMR and Supreme Court guidance (Common Cause 2018, 2023 simplification).
 - Advance directive / nominated representative checked.
-- Symptom control and dignity.
-- Futile interventions avoided; palliative referral.
+- Family communication led by a senior in the family's preferred language, not only by the night-duty PG.
+- Symptom control and dignity (pain, dyspnoea, agitation, secretions) addressed before death.
+- Futile interventions avoided; palliative-care referral considered for expected deaths.
+- ★ Body handover includes infection-control advice where indicated (open TB, MDR-TB, HIV, COVID, viral haemorrhagic fever, rabies, meningococcal): verbal counselling plus written leaflet for the family and the undertaker.
+- Bereavement support offered (even a single sentence of acknowledgement and a contact number).
+- Death summary given to the family; MCCD issued; body transport arranged or home-transfer guidance recorded.
 
 ### O. System and resource factors
 - Staffing shortage, PG duty hours.
