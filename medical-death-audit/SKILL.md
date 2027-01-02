@@ -15,7 +15,7 @@ Do not bundle everything into one 40–50 page PDF. A committee cannot read that
 
 1. **Committee brief (2 pages, PDF)** — `<case-code>-brief.pdf`. Verdict ribbon, complications at a glance, A3 principal findings, C3 key intervals, A4 top-3 actions. This is what goes on the meeting table and into the slide deck. Source: `assets/committee-brief-template.md`.
 2. **Full case dossier (12–14 pages, PDF)** — `<case-code>-dossier.pdf`. Parts A–J + Annexures 1–3 from `assets/case-report-template.md`. The archival record for ATR tracking and audit trail.
-3. **Dataset row (CSV sidecar)** — one row in `deaths_dataset.csv` (schema v2, 67 columns, `references/data-dictionary.md`). **Not printed in the PDF.** Feeds monthly statistics only.
+3. **Dataset row (CSV sidecar)** — one row in `deaths_dataset.csv` (schema v4, 86 columns, `references/data-dictionary.md`). **Not printed in the PDF.** Feeds monthly statistics only. Legacy v2 (67 cols) and v3 (76 cols) headers stay accepted; the validator fires only the checks a row's columns support.
 4. **Monthly analytics report (8–10 pages, PDF)** — once per month, not per case. `statistical_report.md` from `scripts/analyze_deaths.py`. Tabled and distributed separately.
 
 The OCR markdown (`<case-code>-OCR.md` or its `_DEID` copy) is a **restricted intake file**, not a committee deliverable. Never print it inside the dossier PDF.
@@ -29,7 +29,7 @@ The OCR markdown (`<case-code>-OCR.md` or its `_DEID` copy) is a **restricted in
 - `references/specialty-modules.md` — extra review for maternal, neonatal/child, surgical, trauma, ICU and inpatient-suicide deaths.
 - `references/self-check.md` — the checks to run on your own draft before handing it over, including confidence ratings.
 - `references/site-profile.md` — how to fill the template's letterhead placeholders (institution, reviewer name, department) locally at render time, in three optional ways (one-time local edit, per-report find-and-replace, or Pandoc header-includes for a per-page running header). The public skill never writes these into the markdown. Also describes an optional local `references/local-gos.md` for state-specific G.O., circular and proforma numbers the reviewer maintains and verifies.
-- `references/data-dictionary.md` — the 67 columns of the one-row-per-case dataset (schema v2), with allowed codes. Read it before Step 11.
+- `references/data-dictionary.md` — the 86 columns of the one-row-per-case dataset (schema v4), with allowed codes. Legacy v2 (67 cols) and v3 (76 cols) headers stay valid. Read it before Step 11.
 - `assets/committee-brief-template.md` — the 2-page meeting handout (Deliverable 1).
 - `assets/case-report-template.md` — the full dossier structure (Deliverable 2), organised for Indian / Tamil Nadu death audit committees.
 - `assets/monthly-summary-template.md` — the batch summary for a set of cases.
@@ -39,7 +39,7 @@ The OCR markdown (`<case-code>-OCR.md` or its `_DEID` copy) is a **restricted in
 - `assets/tn-holidays-template.txt`, `assets/reliability-scores-template.csv`, `assets/spc-*-template.csv`, `assets/report-profile-template.json` — input templates.
 - Scripts (all print `--help`):
   - `deidentify.py` — removes identifiers from OCR markdown and logs what kind was removed. **Always run before any PDF compile.**
-  - `validate_dataset.py` — checks the dataset against the data dictionary (schema v2); must pass before statistics. Flags digit-leading ICD codes (`150.1` → `I50.1`), unapplied `NA`, MLC indicated-but-not-registered.
+  - `validate_dataset.py` — checks the dataset against the data dictionary (schema v4; v2/v3 headers also accepted); must pass before statistics. Flags digit-leading ICD codes (`150.1` → `I50.1`), unapplied `NA`, MLC indicated-but-not-registered.
   - `build_report.py` — professionally formatted A4 Word/PDF (cover, contents, institution header, auditor footer, captioned tables and figures) from any audit markdown. Strips LaTeX math-mode wrappers, embeds Segoe UI Symbol fallback for ≥/≤/≠/±/× and similar glyphs that Calibri's embedded subset drops, and disables Word auto-hyphenation to stop `working(days)` and `16:10-16::40` style splits.
   - `make_slides.py` — de-identified PowerPoint for a case or for the monthly meeting.
   - `action_register.py` — running Action Taken Report register with working-day due dates.
@@ -156,7 +156,7 @@ Then compile the PDFs. Ask the user for `report-profile.json` details once (copy
 
 ### Step 11 — Add the case to the statistics dataset
 
-After the dossier, write one row for the case into `deaths_dataset.csv` (create it from `assets/dataset-template.csv` if absent; append if present). Follow `references/data-dictionary.md` schema v2 exactly. The codes matter because the script counts them verbatim, so a stray spelling ("108 ambulance" for `108`) becomes its own category.
+After the dossier, write one row for the case into `deaths_dataset.csv` (create it from `assets/dataset-template.csv` if absent; append if present). Follow `references/data-dictionary.md` schema v4 exactly (86 columns; the validator also accepts legacy v2 at 67 cols and v3 at 76 cols). The codes matter because the script counts them verbatim, so a stray spelling ("108 ambulance" for `108`) becomes its own category.
 
 - Use the reviewer-corrected cause of death and ICD-10 codes from Step 6 (letter `I` for circulatory, not digit `1`), not the MCCD as written.
 - Write `NR` for anything the case sheet does not record. Use `NA` only where the dictionary allows it (not-applicable is a different finding from not-recorded). Never estimate a time or value to fill a cell; missingness is reported as a documentation finding.

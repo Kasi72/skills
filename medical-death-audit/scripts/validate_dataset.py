@@ -172,7 +172,13 @@ NUMERIC = [
     ("gcs", 3, 15, False), ("news2_arrival", 0, 20, False), ("door_to_doctor_min", 0, 1440, False),
     ("to_senior_review_h", 0, 2000, False), ("to_consultant_h", 0, 2000, False),
     ("to_antibiotic_h", 0, 2000, True), ("icu_wait_h", 0, 2000, True), ("tests_not_done", 0, 50, False),
-    ("mccd_major_errors", 0, 5, False), ("mccd_minor_errors", 0, 4, False),
+    # Caps widened to match the enum catalogue: MAJOR_TYPES has 11 entries and
+    # MINOR_TYPES has 21. A real certificate may plausibly carry several of each,
+    # especially a multi-line chain with abbreviations, missing intervals and
+    # non-specific terms. The cross-check against `mccd_error_types` at line
+    # ~1016 is what enforces semantic consistency; the range check is only a
+    # sanity rail against typos.
+    ("mccd_major_errors", 0, 15, False), ("mccd_minor_errors", 0, 25, False),
     ("sjr_overall", 1, 5, False), ("hogan", 1, 6, False),
 ]
 # Strict ICD-10 shape: a letter and two digits, optional dot + 1-2 alphanumerics.
@@ -875,11 +881,19 @@ def main():
             E("case_code", f"duplicate of row {seen[d['case_code']]}")
         seen[d["case_code"]] = n
         for col, allowed in ENUM.items():
-            if d[col] and d[col] not in allowed:
-                close = [x for x in allowed if x.lower() == d[col].lower().replace(" ", "")]
+            # Legacy v2 (67 cols) and v3 (76 cols) rows will not carry v4-only
+            # columns such as manner_of_death. Skip silently — the header
+            # detection above already emitted the one-time schema warning.
+            v = d.get(col)
+            if v is None:
+                continue
+            if v and v not in allowed:
+                close = [x for x in allowed if x.lower() == v.lower().replace(" ", "")]
                 hint = f" (did you mean '{close[0]}'?)" if close else ""
-                E(col, f"'{d[col]}' is not an allowed code{hint}. Allowed: {', '.join(sorted(allowed))}")
+                E(col, f"'{v}' is not an allowed code{hint}. Allowed: {', '.join(sorted(allowed))}")
         for col, allowed in MULTI.items():
+            if d.get(col) is None:  # legacy row: column not present
+                continue
             if not d[col]:
                 continue
             if " " in d[col] or "," in d[col]:
